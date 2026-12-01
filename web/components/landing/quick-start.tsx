@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import { SITE } from "@/lib/site";
+import { Lines } from "./lines";
 
 const USAGE_DOC = `${SITE.repo}/blob/main/docs/USAGE.md`;
 
@@ -10,9 +11,11 @@ export function QuickStart() {
   return (
     <section id="cli" className="lp-section" aria-labelledby="cli-title">
       <div className="lp-container">
-        <div className="lp-head lp-head--split">
-          <h2 id="cli-title">{t("title")}</h2>
-          <p className="lead">{t("lead")}</p>
+        <div className="lp-head">
+          <h2 id="cli-title" className="lp-gradient">
+            <Lines text={t("title")} />
+          </h2>
+          <p>{t("lead")}</p>
         </div>
         <ul className="lp-index">
           {rows.map((row) => (

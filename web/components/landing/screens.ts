@@ -6,7 +6,7 @@
 const SCREENS = {
   dub: { widths: [960, 1640], width: 1640, height: 1025 },
   studio: { widths: [960, 1600, 2400], width: 2400, height: 1500 },
-  voices: { widths: [960, 1600], width: 1600, height: 578 },
+  voices: { widths: [960, 1600], width: 1600, height: 1000 },
   engines: { widths: [960, 1600], width: 1600, height: 1000 },
 } as const;
 

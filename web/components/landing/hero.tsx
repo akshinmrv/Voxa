@@ -1,48 +1,38 @@
-import { useLocale, useTranslations } from "next-intl";
-import { Download } from "lucide-react";
-import { DOWNLOAD_PATH } from "@/lib/site";
-import { screen } from "./screens";
+import { useTranslations } from "next-intl";
+import { ChevronRight, Download } from "lucide-react";
+import { DOWNLOAD_PATH, SITE } from "@/lib/site";
+import { SyncStrip } from "./sync-strip";
 
 export function Hero() {
   const t = useTranslations("Landing.hero");
-  const shot = screen("dub", useLocale());
 
   return (
     <section className="lp-hero" aria-labelledby="hero-title">
-      <div className="lp-container lp-grid">
-        <h1 id="hero-title" className="lp-settle">
-          {t("title")}
+      <div className="lp-container lp-hero__inner">
+        <a className="lp-badge" href={`${SITE.repo}/releases/latest`} target="_blank" rel="noopener noreferrer">
+          {t("badge")}
+          <span>
+            {t("badgeLink")}
+            <ChevronRight aria-hidden />
+          </span>
+        </a>
+        <h1 id="hero-title">
+          <span className="lp-gradient">{t("title1").replace(/\.$/, "")}</span>
+          <span className="lp-gradient lp-gradient--sync">{t("title2").replace(/\.$/, "")}</span>
         </h1>
-        <div className="lp-hero__counter lp-settle">
-          <p className="lead">{t("lead")}</p>
-          <div className="lp-actions">
-            <a className="lp-btn lp-btn--primary" href={DOWNLOAD_PATH}>
-              <Download aria-hidden />
-              {t("download")}
-            </a>
-            <a className="lp-btn lp-btn--secondary" href="#install">
-              {t("other")}
-            </a>
-          </div>
-          <p className="meta">{t("facts")}</p>
-          <p className="meta">{t("free")}</p>
+        <p className="lp-hero__lead">{t("lead")}</p>
+        <div className="lp-actions">
+          <a className="lp-btn lp-btn--primary" href={DOWNLOAD_PATH}>
+            <Download aria-hidden />
+            {t("download")}
+          </a>
+          <a className="lp-btn lp-btn--glass" href="#install">
+            {t("other")}
+          </a>
         </div>
-        <figure className="lp-hero__shot">
-          <div className="lp-shot lp-shot--hero" data-slot="hero" data-kind="product" data-alt={t("shotAlt")}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP captures with their own srcset */}
-            <img
-              src={shot.src}
-              srcSet={shot.srcSet}
-              sizes="(min-width: 60rem) 60vw, 100vw"
-              width={shot.width}
-              height={shot.height}
-              alt={t("shotAlt")}
-              fetchPriority="high"
-              decoding="async"
-            />
-          </div>
-        </figure>
+        <p className="lp-meta lp-hero__facts">{t("facts")}</p>
       </div>
+      <SyncStrip label={t("stripLabel")} original={t("original")} dub={t("dub")} />
     </section>
   );
 }

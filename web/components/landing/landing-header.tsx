@@ -79,7 +79,7 @@ export function LandingHeader() {
           </ul>
           <div className="lp-nav__end">
             <LocaleLinks />
-            <a className="lp-btn lp-btn--secondary" href={DOWNLOAD_PATH}>
+            <a className="lp-btn lp-btn--primary" href={DOWNLOAD_PATH}>
               <Download aria-hidden />
               {t("download")}
             </a>
