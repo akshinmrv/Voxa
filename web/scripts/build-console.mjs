@@ -3,7 +3,7 @@
 // the wheel:  npm run build:console
 //
 // The console calls the API on the same origin, so NEXT_PUBLIC_VOXA_API is empty. The
-// landing page's demo videos, the site-verification files and the installers the site
+// landing page's demo videos and Studio screenshots, the site-verification files and the installers the site
 // hands out stay out of the package, as do the pages the console never shows: the site's
 // landing page and the style guide (about 2 MB over three languages). `voxa serve` sends a
 // bare /<locale>/ to the console.
@@ -16,7 +16,7 @@ const web = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = join(web, "out");
 const target = join(web, "..", "voxa_ui", "static");
 
-const SKIP_DIRS = new Set(["demo", "tts-samples"]);
+const SKIP_DIRS = new Set(["demo", "screens", "tts-samples"]);
 const SKIP_FILE = /^(BingSiteAuth\.xml|google[0-9a-f]+\.html|install\.(sh|ps1))$/;
 const LOCALES = new Set(["en", "az", "tr"]);
 

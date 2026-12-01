@@ -1,21 +1,28 @@
+import { Mona_Sans } from "next/font/google";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { landingJsonLd } from "@/lib/structured-data";
-import { SITE } from "@/lib/site";
-import { PRIMARY_DEMO } from "@/lib/demos";
 import { JsonLd } from "@/components/seo/json-ld";
 import { LandingHeader } from "@/components/landing/landing-header";
 import { Hero } from "@/components/landing/hero";
-import { Demo } from "@/components/landing/demo";
-import { Why } from "@/components/landing/why";
-import { Features } from "@/components/landing/features";
-import { HowItWorks } from "@/components/landing/how-it-works";
-import { Models } from "@/components/landing/models";
-import { Voices } from "@/components/landing/voices";
+import { Sync } from "@/components/landing/sync";
+import { Studio } from "@/components/landing/studio";
+import { Engines } from "@/components/landing/engines";
 import { Installation } from "@/components/landing/installation";
 import { QuickStart } from "@/components/landing/quick-start";
 import { Faq } from "@/components/landing/faq";
-import { Author } from "@/components/landing/author";
+import { Close } from "@/components/landing/close";
 import { LandingFooter } from "@/components/landing/landing-footer";
+import { SmoothScroll } from "@/components/landing/smooth-scroll";
+import "@/components/landing/landing.css";
+
+// The landing's one family, at two widths: expanded and light for the heads, normal for reading.
+// latin-ext carries Azerbaijani (ə) and Turkish (ş ğ ı). Only this page loads it.
+const monaSans = Mona_Sans({
+  variable: "--font-mona",
+  subsets: ["latin", "latin-ext"],
+  axes: ["wdth"],
+  display: "swap",
+});
 
 export default async function LandingPage({
   params,
@@ -26,40 +33,29 @@ export default async function LandingPage({
   setRequestLocale(locale);
 
   const meta = await getTranslations("Meta");
-  const faq = await getTranslations("Faq");
-  const demoT = await getTranslations("Demo");
+  const faq = await getTranslations("Landing.faq");
   const jsonLd = landingJsonLd({
     locale,
     description: meta("description"),
     faq: faq.raw("items") as { q: string; a: string }[],
-    demo: PRIMARY_DEMO
-      ? {
-          url: `${SITE.url}${PRIMARY_DEMO.src}`,
-          poster: "",
-          name: `${demoT("title")} — Voxa`,
-          description: demoT("subtitle"),
-        }
-      : null,
   });
 
   return (
-    <>
+    <div id="top" className={`lp ${monaSans.variable}`}>
       <JsonLd data={jsonLd} />
+      <SmoothScroll />
       <LandingHeader />
-      <main id="main-content" className="flex-1">
+      <main id="main-content">
         <Hero />
-        <Demo />
-        <Why />
-        <Features />
-        <HowItWorks />
-        <Models />
-        <Voices />
+        <Sync />
+        <Studio />
+        <Engines />
         <Installation />
         <QuickStart />
         <Faq />
-        <Author />
+        <Close />
       </main>
       <LandingFooter />
-    </>
+    </div>
   );
 }

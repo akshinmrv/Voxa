@@ -1,224 +1,270 @@
 {
   "Meta": {
-    "title": "Voxa — Dub any video, keep it in sync",
-    "description": "Open-source AI video dubbing. Whisper transcription, context-aware LLM translation, four TTS engines, and placement locked to the speaker. MIT-licensed. Runs on your machine."
+    "title": "Voxa: dub videos into other languages, in sync with the speaker",
+    "description": "Free, open-source app that dubs a video into another language on your own computer. Every translated line starts where the original was spoken. Windows, macOS and Linux."
   },
-  "Nav": {
-    "demo": "Demo",
-    "features": "Features",
-    "howItWorks": "How it works",
-    "models": "Models",
-    "install": "Install",
-    "faq": "FAQ",
-    "github": "GitHub"
-  },
-  "Hero": {
-    "badge": "Open source · MIT",
-    "title": "Dub any video into another language — and keep it in sync.",
-    "subtitle": "Whisper transcription, context-aware LLM translation, four TTS engines, and placement locked to the speaker. MIT-licensed. Runs on your machine.",
-    "download": "Download for Windows",
-    "downloadHint": "VoxaSetup.exe · 11 MB · 64-bit Windows. On macOS or Linux?",
-    "otherSystems": "Install with one line",
-    "ctaSecondary": "View on GitHub",
-    "terminalLabel": "bash",
-    "command": "voxa talk.mp4 --target_lang ru"
-  },
-  "Demo": {
-    "label": "Demo",
-    "title": "See it in action",
-    "subtitle": "The same clip, dubbed into three languages — each locked to the speaker.",
-    "driftTitle": "Anchored, not concatenated",
-    "driftExample": "Example: English → Turkish · the counter measures timing, not the dub's language",
-    "driftCaption": "You're hearing Voxa's dub, locked to the source at 0.0s. The red counter tracks where a naive tool — one that just plays each clip after the last — would be: seconds behind the speaker, and climbing.",
-    "otherLangs": "Or compare the same clip across three languages:",
-    "captionsNote": "One source video, dubbed by Voxa. Pick a language.",
-    "placeholder": "Demo video coming soon.",
-    "langs": {
-      "original": "Original",
-      "tr": "Turkish",
-      "az": "Azerbaijani",
-      "fr": "French"
+  "Landing": {
+    "nav": {
+      "home": "Voxa, back to the top",
+      "sync": "How it syncs",
+      "studio": "Studio",
+      "engines": "Engines",
+      "install": "Install",
+      "faq": "Questions",
+      "github": "GitHub",
+      "download": "Download",
+      "languages": "Language",
+      "menu": "Menu",
+      "sections": "Sections"
+    },
+    "hero": {
+      "title": "Every line lands where it was spoken.",
+      "lead": "Voxa dubs a video into another language on your own computer.",
+      "download": "Download for Windows",
+      "other": "macOS and Linux",
+      "facts": "VoxaSetup.exe, 11 MB, for 64-bit Windows. It fetches about 1 GB more as it installs.",
+      "free": "Free and open source under the MIT licence. No account, no API key.",
+      "shotAlt": "Voxa Studio showing a finished dub: a timeline of lines above the video, and each translated line next to its original"
+    },
+    "sync": {
+      "title": "Each line is pinned to its moment.",
+      "lead": "A translated line is rarely as long as the original. Stack the clips one after another and the error adds up.",
+      "figure": "18 s",
+      "figureText": "How far behind the speaker a three-minute clip ended when we placed each translated clip after the last one.",
+      "diagramLabel": "Diagram: the same six lines placed end to end fall further behind the original with every line; placed by Voxa, each one starts where its original started.",
+      "tracks": {
+        "original": "Original",
+        "stacked": "End to end",
+        "voxa": "Voxa"
+      },
+      "rules": [
+        {
+          "title": "Starts on time",
+          "body": "Every line begins where its original line began."
+        },
+        {
+          "title": "Faster, within limits",
+          "body": "A long line uses the pause after it, then plays faster, never past 1.25×."
+        },
+        {
+          "title": "Late, then caught up",
+          "body": "It may push the next line up to 0.4 s late; the next pause takes that back."
+        },
+        {
+          "title": "Shorter, never cut",
+          "body": "If it still doesn't fit, the LLM translator says it in fewer words."
+        }
+      ]
+    },
+    "studio": {
+      "title": "Read every line before it's spoken.",
+      "lead": "Voxa Studio is the app: add videos, pick the languages and engines, start.",
+      "setup": {
+        "title": "Several videos, several languages",
+        "body": "Each language is a dub of its own, and they share one transcription.",
+        "alt": "The Studio page: the languages, the translators, and the seven steps a dub goes through"
+      },
+      "preview": {
+        "figure": "20 s",
+        "title": "Hear the start first",
+        "body": "Dub only the first 20 seconds to check the voice and the translation."
+      },
+      "review": {
+        "title": "Fix the translation",
+        "body": "Stop once the lines are translated, correct them, then press Voice it."
+      },
+      "revoice": {
+        "title": "Change one line",
+        "body": "Edit a line and save with Ctrl+S: only that line is voiced again."
+      },
+      "voices": {
+        "title": "Hear a voice before you pick it",
+        "body": "Keep a clip of 3 to 30 seconds of one person to clone their voice.",
+        "alt": "The Voices page: the Edge voices for a language, each with a button that plays it"
+      }
+    },
+    "engines": {
+      "title": "Free by default. Swap any engine.",
+      "lead": "The default engines need neither an account nor an API key.",
+      "cols": {
+        "stage": "Stage",
+        "default": "Default",
+        "options": "Other options"
+      },
+      "rows": [
+        {
+          "stage": "Transcription",
+          "default": "Whisper",
+          "options": "faster-whisper, 2 to 4 times quicker"
+        },
+        {
+          "stage": "Translation",
+          "default": "Google",
+          "options": "OpenAI, Anthropic, OpenRouter, Ollama (local)"
+        },
+        {
+          "stage": "Speech",
+          "default": "Microsoft Edge voices",
+          "options": "OpenAI, Piper (offline), any server with OpenAI's speech API"
+        },
+        {
+          "stage": "Voice cloning",
+          "default": "Off",
+          "options": "Chatterbox, VoxCPM2, XTTS"
+        },
+        {
+          "stage": "Extras",
+          "default": "Off",
+          "options": "A voice per speaker, the original's music kept, subtitles in the video, a quality gate"
+        }
+      ],
+      "privacyTitle": "What leaves your computer",
+      "privacy": [
+        "Transcription runs on your machine.",
+        "Each line's text goes to the translator you pick. Ollama stays local.",
+        "Edge and OpenAI receive the text to speak it. Piper, XTTS, Chatterbox and VoxCPM2 run locally.",
+        "There is no account and no telemetry. Once a day Voxa asks PyPI whether a newer version exists."
+      ],
+      "offline": "With Ollama and a local voice, a dub needs no network once the models are on disk."
+    },
+    "install": {
+      "title": "Four ways to install it.",
+      "tabs": {
+        "windows": "Windows",
+        "unix": "macOS and Linux",
+        "pipx": "With Python",
+        "docker": "Docker"
+      },
+      "windows": {
+        "button": "Download VoxaSetup.exe",
+        "body": "It installs for your user, without administrator rights, with the Python it needs and FFmpeg if you don't have it. Voxa Studio goes into the Start menu, and Apps & features uninstalls it.",
+        "size": "11 MB to download, then about 1 GB more as it installs, most of it PyTorch.",
+        "unsigned": "It isn't code-signed yet, so Windows may warn you. Choose More info, then Run anyway.",
+        "shellLabel": "Or in PowerShell",
+        "shell": "irm https://voxa.servoogle.com/install.ps1 | iex"
+      },
+      "unix": {
+        "body": "One line installs Voxa, the Python it runs on and, on macOS, FFmpeg. Studio opens in a window of its own on macOS and in your browser on Linux.",
+        "command": "curl -fsSL https://voxa.servoogle.com/install.sh | sh",
+        "runLabel": "Then",
+        "run": "voxa studio"
+      },
+      "pipx": {
+        "body": "When Python 3.10 to 3.14 and FFmpeg are already there. The package is called voxa-dub; the command is voxa.",
+        "command": "pipx install \"voxa-dub[studio]\"",
+        "runLabel": "See what is ready",
+        "run": "voxa doctor"
+      },
+      "docker": {
+        "body": "The image runs the command line or the console. The dub is written next to your video.",
+        "command": "docker run --rm -v \"$PWD:/data\" ghcr.io/akshinmrv/voxa talk.mp4 --target_lang ru",
+        "more": "Every route, GPUs and uninstalling, in INSTALL.md"
+      },
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyLabel": "Copy the command"
+    },
+    "cli": {
+      "title": "Each Studio action is a command.",
+      "lead": "Studio runs the same voxa command you would type yourself.",
+      "rows": [
+        {
+          "command": "voxa talk.mp4 --target_lang ru",
+          "what": "Writes talk_dubbed_ru.mp4"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang tr --tts chatterbox",
+          "what": "Clones the speaker's voice"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang fr --translator ollama --tts piper",
+          "what": "Runs offline"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang de --review",
+          "what": "Stops after translating"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang es --subtitles-only",
+          "what": "Subtitles, no voice"
+        },
+        {
+          "command": "voxa interview.mp4 --target_lang de --diarize",
+          "what": "A voice for each speaker"
+        }
+      ],
+      "usage": "Every option in USAGE.md"
+    },
+    "faq": {
+      "title": "Questions people ask",
+      "items": [
+        {
+          "q": "Does the dub drift out of sync?",
+          "a": "No. Every line starts where its original line started, so the dub is still with the speaker in the thirtieth minute. Speech is sped up 1.25 times at most, and nothing that is said is cut."
+        },
+        {
+          "q": "Does it lip-sync?",
+          "a": "No. Voxa keeps the timing of each line, not the movement of the lips."
+        },
+        {
+          "q": "Can it run without the internet?",
+          "a": "Yes, once the models are on disk: Whisper transcribes locally, Ollama translates, and Piper or a cloning engine speaks. The defaults, Google and Edge, need a connection."
+        },
+        {
+          "q": "Which languages does it support?",
+          "a": "Whisper transcribes around 100 languages, some far better than others. The voices you can pick depend on the target language and the speech engine."
+        },
+        {
+          "q": "Do I need a GPU?",
+          "a": "No, everything runs on a CPU. An NVIDIA GPU makes voice cloning much faster, and Voxa installs the PyTorch build that matches it."
+        },
+        {
+          "q": "Can I use it commercially?",
+          "a": "Voxa's own code is MIT. The engines and models it drives have terms of their own, and some are stricter: the README's Commercial use table and the Engines page say which."
+        },
+        {
+          "q": "Why does Windows warn me about the installer?",
+          "a": "It isn't code-signed yet. Choose More info, then Run anyway. The source and the builds are public on GitHub."
+        },
+        {
+          "q": "Can I use my own speech server?",
+          "a": "Yes. Any server that offers OpenAI's speech API works with --openai-tts-base-url."
+        }
+      ]
+    },
+    "close": {
+      "title": "Start with one video.",
+      "lead": "Install it, add a video, pick a language. Studio does the seven steps.",
+      "other": "Other systems",
+      "shotAlt": "The Engines page: Chatterbox and Demucs installed, VoxCPM2 ready to install, each with its licence",
+      "shot": "The Engines page installs Chatterbox, VoxCPM2 and Demucs with one click, and says what each licence allows first."
+    },
+    "footer": {
+      "statement": "Voxa is made in Baku by Akshin Miranov at Servoogle, and released under the MIT licence.",
+      "source": "Source code",
+      "releases": "Releases",
+      "docs": "Documentation",
+      "pypi": "PyPI",
+      "licence": "Licence",
+      "author": "Akshin Miranov on GitHub",
+      "links": "Links"
     }
   },
-  "Voices": {
-    "label": "Voices",
-    "title": "Hear the OpenAI voices",
-    "subtitle": "Six OpenAI text-to-speech voices (tts-1-hd). Pick one and press play.",
-    "sample": "“Voxa dubs your videos into another language and keeps them in sync with the speaker.”"
-  },
-  "Why": {
-    "label": "Why Voxa",
-    "title": "The dub never falls behind the speaker.",
-    "body": "Naive tools concatenate clips and drift. Voxa anchors every clip to the source timeline, so the dub stays locked to the speaker — no growing lag, no re-syncing by hand."
-  },
-  "Features": {
-    "label": "Features",
-    "title": "Everything the pipeline needs",
-    "subtitle": "A complete dubbing toolchain — transcription to final mux — in a single command.",
-    "items": [
-      {
-        "icon": "target",
-        "title": "Anchored placement",
-        "body": "Every clip is pinned to the source timeline. Drift stays at zero."
-      },
-      {
-        "icon": "audio-lines",
-        "title": "Four TTS engines",
-        "body": "Edge, OpenAI, Piper (offline), and XTTS voice cloning."
-      },
-      {
-        "icon": "languages",
-        "title": "Context-aware translation",
-        "body": "Google, Ollama, OpenAI, or Anthropic — translate with full-sentence context."
-      },
-      {
-        "icon": "gauge",
-        "title": "Quality gate",
-        "body": "Optional WER scoring re-synthesizes lines that miss the mark."
-      },
-      {
-        "icon": "server",
-        "title": "Self-hostable",
-        "body": "Point any OpenAI-compatible TTS endpoint with --openai-tts-base-url."
-      },
-      {
-        "icon": "refresh-cw",
-        "title": "Resumable",
-        "body": "Checkpoints let you stop and pick up exactly where you left off."
-      }
-    ]
-  },
-  "HowItWorks": {
-    "label": "How it works",
-    "title": "Seven steps, one command",
-    "subtitle": "Voxa runs a deterministic pipeline from raw audio to a synced dub.",
-    "steps": [
-      { "title": "Extract audio", "body": "Pull the audio track from the source video with ffmpeg." },
-      { "title": "Denoise", "body": "Clean background noise so transcription stays accurate." },
-      { "title": "Transcribe", "body": "Whisper turns speech into timed text." },
-      { "title": "Merge sentences", "body": "Group fragments into natural, translatable sentences." },
-      { "title": "Translate", "body": "An LLM translates with full-sentence context." },
-      { "title": "Synthesize", "body": "The chosen TTS engine speaks each line." },
-      { "title": "Mux", "body": "Anchor every clip to the timeline and remux the video." }
-    ]
-  },
-  "Models": {
-    "label": "Supported models",
-    "title": "Pick your engine",
-    "subtitle": "Mix and match transcription, translation, and speech to fit your setup.",
-    "colStage": "Stage",
-    "colOptions": "Options",
-    "colNotes": "Notes",
-    "rows": [
-      {
-        "stage": "Transcription",
-        "options": "Whisper (faster-whisper / openai-whisper)",
-        "notes": "Runs locally, multiple model sizes"
-      },
-      {
-        "stage": "Translation",
-        "options": "Google · Ollama · OpenAI · Anthropic",
-        "notes": "Free Google or context-aware LLMs"
-      },
-      {
-        "stage": "Text-to-speech",
-        "options": "Edge · OpenAI · Piper · XTTS",
-        "notes": "Cloud, offline, or voice cloning"
-      }
-    ]
-  },
-  "Install": {
-    "label": "Installation",
-    "title": "Install Voxa",
-    "subtitle": "Download the installer on Windows, or install with one line on any system. Either way you get Voxa, the Python it runs on and, on Windows and macOS, FFmpeg, with a Voxa Studio shortcut.",
-    "setupTitle": "Windows: VoxaSetup.exe",
-    "setupBody": "An installer for your user alone, with no administrator rights. It puts Voxa, the Python it runs on and Voxa Studio in one folder, adds a Start menu shortcut, installs FFmpeg with winget if it's missing, and appears in Apps & features to uninstall.",
-    "setupButton": "Download VoxaSetup.exe",
-    "setupSize": "11 MB to download, always the newest release. As it installs, it fetches the rest, about 1 GB, most of it PyTorch.",
-    "setupUnsigned": "It isn't code-signed yet, so Windows may say “Windows protected your PC”: choose More info, then Run anyway. Your browser may also ask whether to keep the file.",
-    "oneLine": "Or with one line, on any system",
-    "windowsLabel": "windows · powershell",
-    "windows": "irm https://voxa.servoogle.com/install.ps1 | iex",
-    "unixLabel": "macos · linux",
-    "unix": "curl -fsSL https://voxa.servoogle.com/install.sh | sh",
-    "runLabel": "run",
-    "run": "voxa studio",
-    "note": "Already have Python? pipx install \"voxa-dub[serve]\" works too. voxa doctor shows what is ready and what is missing."
-  },
-  "QuickStart": {
-    "label": "Quick start",
-    "title": "Common commands",
-    "subtitle": "Copy, paste, dub.",
-    "tabs": [
-      {
-        "name": "Dub",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang ru"
-      },
-      {
-        "name": "Voice clone",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang tr --tts xtts --voice_sample me.wav"
-      },
-      {
-        "name": "Offline",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang de --translator ollama --tts piper"
-      },
-      {
-        "name": "Self-host",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang tr --tts openai --openai-tts-base-url http://localhost:8080/v1"
-      }
-    ]
-  },
-  "Faq": {
-    "label": "FAQ",
-    "title": "Questions, answered",
-    "items": [
-      {
-        "q": "Does the dub drift out of sync?",
-        "a": "No. Voxa anchors every clip to the source timeline, so placement stays locked to the speaker."
-      },
-      {
-        "q": "Can it run fully offline?",
-        "a": "Yes — Whisper locally, Ollama for translation, and Piper for speech. No cloud calls required."
-      },
-      {
-        "q": "Can I use my own TTS server?",
-        "a": "Yes. Any OpenAI-compatible endpoint works via --openai-tts-base-url."
-      },
-      {
-        "q": "Which languages are supported?",
-        "a": "Whisper covers around 100 source languages; targets depend on the TTS engine you choose."
-      },
-      {
-        "q": "Is it really free?",
-        "a": "Yes, Voxa is MIT-licensed. The engines and voices it drives carry their own licenses, and some offline voices are non-commercial, so check NOTICE.md before commercial use."
-      }
-    ]
-  },
-  "Author": {
-    "label": "Author",
-    "title": "Built by Servoogle",
-    "body": "Voxa is an open-source project by Servoogle, created and maintained by Akshin Miranov — practical, self-hostable tools with no lock-in and no telemetry.",
-    "org": "Servoogle",
-    "orgTagline": "Open-source developer tools",
-    "authorName": "Akshin Miranov",
-    "authorRole": "Creator & maintainer",
-    "viewRepo": "View the repository",
-    "viewProfile": "GitHub profile"
-  },
-  "Footer": {
-    "tagline": "Dub any video, keep it in sync.",
-    "license": "MIT License",
-    "builtBy": "Built by Servoogle",
-    "github": "GitHub",
-    "docs": "Documentation",
-    "licenseLink": "License"
-  },
   "Common": {
-    "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    "months": [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec"
+    ],
     "languageLabel": "Language",
     "themeLabel": "Toggle theme",
     "copy": "Copy",

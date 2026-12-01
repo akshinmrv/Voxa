@@ -1,57 +1,32 @@
-"use client";
-
-import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { TerminalBlock } from "@/components/patterns/terminal-block";
-import { SectionHeader } from "./section-header";
-import { cn } from "@/lib/utils";
+import { SITE } from "@/lib/site";
 
-type Tab = { name: string; label: string; command: string };
+const USAGE_DOC = `${SITE.repo}/blob/main/docs/USAGE.md`;
 
 export function QuickStart() {
-  const t = useTranslations("QuickStart");
-  const tabs = t.raw("tabs") as Tab[];
-  const [active, setActive] = useState(0);
+  const t = useTranslations("Landing.cli");
+  const rows = t.raw("rows") as { command: string; what: string }[];
 
   return (
-    <section className="scroll-mt-20">
-      <div className="mx-auto w-full max-w-3xl px-6 py-24">
-        <SectionHeader
-          label={t("label")}
-          title={t("title")}
-          subtitle={t("subtitle")}
-        />
-        <div className="mt-12">
-          <div
-            role="tablist"
-            aria-label={t("title")}
-            className="flex flex-wrap gap-2"
-          >
-            {tabs.map((tab, i) => (
-              <button
-                key={tab.name}
-                role="tab"
-                type="button"
-                aria-selected={i === active}
-                onClick={() => setActive(i)}
-                className={cn(
-                  "rounded-sm border px-3 py-1.5 text-sm font-medium transition-colors",
-                  i === active
-                    ? "border-primary/40 bg-primary/10 text-primary"
-                    : "border-border bg-surface-1 text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {tab.name}
-              </button>
-            ))}
-          </div>
-          <div className="mt-4">
-            <TerminalBlock
-              label={tabs[active].label}
-              command={tabs[active].command}
-            />
-          </div>
+    <section id="cli" className="lp-section" aria-labelledby="cli-title">
+      <div className="lp-container">
+        <div className="lp-head lp-head--split">
+          <h2 id="cli-title">{t("title")}</h2>
+          <p className="lead">{t("lead")}</p>
         </div>
+        <ul className="lp-index">
+          {rows.map((row) => (
+            <li key={row.command}>
+              <code>{row.command}</code>
+              <span>{row.what}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="lp-more">
+          <a className="lp-link" href={USAGE_DOC} target="_blank" rel="noopener noreferrer">
+            {t("usage")}
+          </a>
+        </p>
       </div>
     </section>
   );
