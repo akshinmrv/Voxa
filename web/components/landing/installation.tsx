@@ -1,48 +1,96 @@
 import { useTranslations } from "next-intl";
-import { Download, Info, ShieldAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { TerminalBlock } from "@/components/patterns/terminal-block";
-import { DOWNLOAD_PATH } from "@/lib/site";
-import { SectionHeader } from "./section-header";
+import { Download } from "lucide-react";
+import { DOWNLOAD_PATH, SITE } from "@/lib/site";
+import { CopyCommand } from "./copy-command";
+import { InstallSwitcher } from "./install-switcher";
+
+const INSTALL_DOC = `${SITE.repo}/blob/main/docs/INSTALL.md`;
 
 export function Installation() {
-  const t = useTranslations("Install");
+  const t = useTranslations("Landing.install");
+  const copy = { copyText: t("copy"), copiedText: t("copied"), copyLabel: t("copyLabel") };
+
+  const tabs = [
+    {
+      id: "windows",
+      label: t("tabs.windows"),
+      panel: (
+        <>
+          <div className="lp-panel__text">
+            <h3>{t("tabs.windows")}</h3>
+            <p>{t("windows.body")}</p>
+            <p className="meta">{t("windows.size")}</p>
+            <p className="meta">{t("windows.unsigned")}</p>
+          </div>
+          <div className="lp-panel__do">
+            <a className="lp-btn lp-btn--secondary" href={DOWNLOAD_PATH}>
+              <Download aria-hidden />
+              {t("windows.button")}
+            </a>
+            <CopyCommand label={t("windows.shellLabel")} command={t("windows.shell")} {...copy} />
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "unix",
+      label: t("tabs.unix"),
+      panel: (
+        <>
+          <div className="lp-panel__text">
+            <h3>{t("tabs.unix")}</h3>
+            <p>{t("unix.body")}</p>
+          </div>
+          <div className="lp-panel__do">
+            <CopyCommand command={t("unix.command")} {...copy} />
+            <CopyCommand label={t("unix.runLabel")} command={t("unix.run")} {...copy} />
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "pipx",
+      label: t("tabs.pipx"),
+      panel: (
+        <>
+          <div className="lp-panel__text">
+            <h3>{t("tabs.pipx")}</h3>
+            <p>{t("pipx.body")}</p>
+          </div>
+          <div className="lp-panel__do">
+            <CopyCommand command={t("pipx.command")} {...copy} />
+            <CopyCommand label={t("pipx.runLabel")} command={t("pipx.run")} {...copy} />
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "docker",
+      label: t("tabs.docker"),
+      panel: (
+        <>
+          <div className="lp-panel__text">
+            <h3>{t("tabs.docker")}</h3>
+            <p>{t("docker.body")}</p>
+          </div>
+          <div className="lp-panel__do">
+            <CopyCommand command={t("docker.command")} {...copy} />
+            <a className="lp-link" href={`${INSTALL_DOC}#docker`} target="_blank" rel="noopener noreferrer">
+              {t("docker.more")}
+            </a>
+          </div>
+        </>
+      ),
+    },
+  ];
 
   return (
-    <section id="install" className="scroll-mt-20 border-y border-border bg-surface-1">
-      <div className="mx-auto w-full max-w-3xl px-6 py-24">
-        <SectionHeader label={t("label")} title={t("title")} subtitle={t("subtitle")} />
-
-        <div className="mt-12 rounded-lg border border-border bg-background p-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div className="min-w-0">
-              <h3 className="type-h3">{t("setupTitle")}</h3>
-              <p className="type-small mt-2 text-pretty text-muted-foreground">{t("setupBody")}</p>
-            </div>
-            <Button asChild size="lg" className="shrink-0">
-              <a href={DOWNLOAD_PATH}>
-                <Download />
-                {t("setupButton")}
-              </a>
-            </Button>
-          </div>
-          <p className="type-small mt-4 text-muted-foreground">{t("setupSize")}</p>
-          <div className="mt-4 flex gap-3 rounded-md border border-border bg-surface-1 p-4">
-            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-            <p className="type-small text-muted-foreground">{t("setupUnsigned")}</p>
-          </div>
+    <section id="install" className="lp-section--l" aria-labelledby="install-title">
+      <div className="lp-container">
+        <div className="lp-head">
+          <h2 id="install-title">{t("title")}</h2>
         </div>
-
-        <h3 className="type-label mt-12 text-muted-foreground">{t("oneLine")}</h3>
-        <div className="mt-4 space-y-4">
-          <TerminalBlock label={t("windowsLabel")} command={t("windows")} />
-          <TerminalBlock label={t("unixLabel")} command={t("unix")} />
-          <TerminalBlock label={t("runLabel")} command={t("run")} />
-        </div>
-        <div className="mt-6 flex gap-3 rounded-md border border-primary/25 bg-primary/10 p-4">
-          <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-          <p className="text-sm text-muted-foreground">{t("note")}</p>
-        </div>
+        <InstallSwitcher tabs={tabs} label={t("title")} />
       </div>
     </section>
   );

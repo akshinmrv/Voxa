@@ -1,224 +1,270 @@
 {
   "Meta": {
-    "title": "Voxa — İstənilən videonu dublyaj et, sinxronu qoru",
-    "description": "Açıq mənbəli AI video dublyaj. Whisper transkripsiya, kontekst-məlumatlı LLM tərcümə, dörd TTS mühərriki və danışana kilidli yerləşdirmə. MIT lisenziyalı. Öz maşınınızda işləyir."
+    "title": "Voxa: videonu başqa dilə danışanla sinxron dublyaj edin",
+    "description": "Videonu öz kompüterinizdə başqa dilə dublyaj edən pulsuz, açıq mənbəli tətbiq. Hər tərcümə cümləsi orijinalın deyildiyi andan başlayır. Windows, macOS və Linux."
   },
-  "Nav": {
-    "demo": "Demo",
-    "features": "İmkanlar",
-    "howItWorks": "Necə işləyir",
-    "models": "Modellər",
-    "install": "Quraşdırma",
-    "faq": "FAQ",
-    "github": "GitHub"
-  },
-  "Hero": {
-    "badge": "Açıq mənbə · MIT",
-    "title": "İstənilən videonu başqa dilə dublyaj et — və sinxronu qoru.",
-    "subtitle": "Whisper transkripsiya, kontekst-məlumatlı LLM tərcümə, dörd TTS mühərriki və danışana kilidli yerləşdirmə. MIT lisenziyalı. Öz maşınınızda işləyir.",
-    "download": "Windows üçün yüklə",
-    "downloadHint": "VoxaSetup.exe · 11 MB · 64-bit Windows. macOS və ya Linux?",
-    "otherSystems": "Bir sətirlə quraşdırın",
-    "ctaSecondary": "GitHub-da bax",
-    "terminalLabel": "bash",
-    "command": "voxa talk.mp4 --target_lang ru"
-  },
-  "Demo": {
-    "label": "Demo",
-    "title": "İş başında gör",
-    "subtitle": "Eyni klip, üç dilə dublyaj — hər biri danışana kilidli.",
-    "driftTitle": "Anchored — birləşdirilmiş deyil",
-    "driftExample": "Nümunə: İngilis → Türkçə · sayğac dili yox, timing-i ölçür",
-    "driftCaption": "Eşitdiyin Voxa-nın dublyajıdır — mənbəyə 0.0s-də kilidli. Qırmızı sayğac naive alətin (hər klipi sadəcə ardınca oynadan) harada olacağını göstərir: danışandan saniyələrlə geri, artmaqda.",
-    "otherLangs": "Yaxud eyni klipi üç dildə müqayisə et:",
-    "captionsNote": "Bir mənbə video, Voxa ilə dublyaj. Dil seç.",
-    "placeholder": "Demo video tezliklə.",
-    "langs": {
-      "original": "Orijinal",
-      "tr": "Türkcə",
-      "az": "Azərbaycanca",
-      "fr": "Fransızca"
+  "Landing": {
+    "nav": {
+      "home": "Voxa, səhifənin başına",
+      "sync": "Sinxron",
+      "studio": "Studio",
+      "engines": "Mühərriklər",
+      "install": "Quraşdırma",
+      "faq": "Suallar",
+      "github": "GitHub",
+      "download": "Yüklə",
+      "languages": "Dil",
+      "menu": "Menyu",
+      "sections": "Bölmələr"
+    },
+    "hero": {
+      "title": "Hər cümlə deyildiyi anda səslənir.",
+      "lead": "Voxa videonu öz kompüterinizdə başqa dilə dublyaj edir.",
+      "download": "Windows üçün yüklə",
+      "other": "macOS və Linux",
+      "facts": "VoxaSetup.exe, 11 MB, 64-bit Windows üçün. Quraşdırılarkən təxminən 1 GB də yükləyir.",
+      "free": "MIT lisenziyası ilə pulsuz və açıq mənbəlidir. Hesab və API açarı lazım deyil.",
+      "shotAlt": "Hazır dublyaj açıq olan Voxa Studio: videonun üstündə cümlələrin zaman xətti, hər tərcümə öz orijinalının yanında"
+    },
+    "sync": {
+      "title": "Hər cümlə öz anına bağlanır.",
+      "lead": "Tərcümə nadir hallarda orijinal qədər uzun olur. Klipləri bir-birinin ardınca düzsəniz, xəta yığılır.",
+      "figure": "18 s",
+      "figureText": "Hər tərcümə klipini əvvəlkinin ardınca qoyanda üç dəqiqəlik videonun sonunda dublyaj danışandan bu qədər geri qaldı.",
+      "diagramLabel": "Diaqram: eyni altı cümlə ardıcıl düzüləndə hər cümlə ilə orijinaldan bir az da geri qalır; Voxa-da isə hər biri orijinalının başladığı yerdən başlayır.",
+      "tracks": {
+        "original": "Orijinal",
+        "stacked": "Ardıcıl",
+        "voxa": "Voxa"
+      },
+      "rules": [
+        {
+          "title": "Vaxtında başlayır",
+          "body": "Hər cümlə orijinal cümlənin başladığı yerdən başlayır."
+        },
+        {
+          "title": "Sürətin həddi var",
+          "body": "Uzun cümlə özündən sonrakı pauzanı işlədir, sonra sürətlənir, amma 1,25 dəfədən çox yox."
+        },
+        {
+          "title": "Gecikmə yığılmır",
+          "body": "Növbəti cümləni ən çox 0,4 s gecikdirə bilər; sonrakı pauza bunu geri qaytarır."
+        },
+        {
+          "title": "Qısalır, kəsilmir",
+          "body": "Yenə sığmırsa, LLM tərcüməçisi onu daha az sözlə deyir."
+        }
+      ]
+    },
+    "studio": {
+      "title": "Hər cümləni səslənmədən oxuyun.",
+      "lead": "Voxa Studio tətbiqin özüdür: video əlavə edin, dilləri və mühərrikləri seçin, başladın.",
+      "setup": {
+        "title": "Bir neçə video, bir neçə dil",
+        "body": "Hər dil ayrıca dublyajdır, hamısı eyni transkripsiyadan istifadə edir.",
+        "alt": "Studio səhifəsi: dillər, tərcüməçilər və dublyajın keçdiyi yeddi addım"
+      },
+      "preview": {
+        "figure": "20 s",
+        "title": "Əvvəlcə başlanğıcı dinləyin",
+        "body": "Səsi və tərcüməni yoxlamaq üçün yalnız ilk 20 saniyəni dublyaj edin."
+      },
+      "review": {
+        "title": "Tərcüməni düzəldin",
+        "body": "Cümlələr tərcümə olunanda dayanın, düzəldin, sonra «Səsləndir» düyməsini basın."
+      },
+      "revoice": {
+        "title": "Bir cümləni dəyişin",
+        "body": "Cümləni düzəldib Ctrl+S ilə saxlayın: yalnız o cümlə yenidən səsləndirilir."
+      },
+      "voices": {
+        "title": "Səsi seçmədən əvvəl dinləyin",
+        "body": "Kimin səsini klonlamaq istəyirsinizsə, onun 3 ilə 30 saniyəlik klipini saxlayın.",
+        "alt": "Səslər səhifəsi: bir dilin Edge səsləri, hər birinin yanında dinləmə düyməsi"
+      }
+    },
+    "engines": {
+      "title": "Standart olaraq pulsuz, hər mühərrik dəyişilir.",
+      "lead": "Standart mühərriklər nə hesab, nə də API açarı istəyir.",
+      "cols": {
+        "stage": "Mərhələ",
+        "default": "Standart",
+        "options": "Digər seçimlər"
+      },
+      "rows": [
+        {
+          "stage": "Transkripsiya",
+          "default": "Whisper",
+          "options": "faster-whisper, 2 ilə 4 dəfə daha tez"
+        },
+        {
+          "stage": "Tərcümə",
+          "default": "Google",
+          "options": "OpenAI, Anthropic, OpenRouter, Ollama (lokal)"
+        },
+        {
+          "stage": "Səs",
+          "default": "Microsoft Edge səsləri",
+          "options": "OpenAI, Piper (oflayn), OpenAI-nin səs API-si olan istənilən server"
+        },
+        {
+          "stage": "Səs klonlama",
+          "default": "Söndürülüb",
+          "options": "Chatterbox, VoxCPM2, XTTS"
+        },
+        {
+          "stage": "Əlavələr",
+          "default": "Söndürülüb",
+          "options": "Hər danışana ayrı səs, orijinalın musiqisi, videoda altyazı, keyfiyyət yoxlaması"
+        }
+      ],
+      "privacyTitle": "Kompüterinizdən nə çıxır",
+      "privacy": [
+        "Transkripsiya sizin kompüterinizdə işləyir.",
+        "Hər cümlənin mətni seçdiyiniz tərcüməçiyə gedir. Ollama lokal qalır.",
+        "Edge və OpenAI mətni səsləndirmək üçün alır. Piper, XTTS, Chatterbox və VoxCPM2 lokal işləyir.",
+        "Hesab da, telemetriya da yoxdur. Voxa gündə bir dəfə PyPI-dan yeni versiya olub-olmadığını soruşur."
+      ],
+      "offline": "Ollama və lokal səslə, modellər diskə yüklənəndən sonra dublyaja internet lazım olmur."
+    },
+    "install": {
+      "title": "Dörd yoldan biri ilə quraşdırın.",
+      "tabs": {
+        "windows": "Windows",
+        "unix": "macOS və Linux",
+        "pipx": "Python ilə",
+        "docker": "Docker"
+      },
+      "windows": {
+        "button": "VoxaSetup.exe yüklə",
+        "body": "Yalnız sizin istifadəçiniz üçün, administrator hüququ olmadan quraşdırılır. Lazım olan Python-u, FFmpeg yoxdursa onu da gətirir. Voxa Studio Start menyusuna düşür, «Apps & features»dən silinir.",
+        "size": "Yükləmə 11 MB-dır, quraşdırılarkən təxminən 1 GB də gəlir, çoxu PyTorch.",
+        "unsigned": "Quraşdırıcı hələ kod imzası ilə imzalanmayıb, ona görə Windows xəbərdarlıq edə bilər. «More info», sonra «Run anyway» seçin.",
+        "shellLabel": "Və ya PowerShell-də",
+        "shell": "irm https://voxa.servoogle.com/install.ps1 | iex"
+      },
+      "unix": {
+        "body": "Bir sətir Voxa-nı, işlədiyi Python-u və macOS-da FFmpeg-i quraşdırır. Studio macOS-da öz pəncərəsində, Linux-da brauzerdə açılır.",
+        "command": "curl -fsSL https://voxa.servoogle.com/install.sh | sh",
+        "runLabel": "Sonra",
+        "run": "voxa studio"
+      },
+      "pipx": {
+        "body": "Python 3.10 ilə 3.14 arası və FFmpeg artıq qurulubsa. Paketin adı voxa-dub, əmrin adı voxa-dır.",
+        "command": "pipx install \"voxa-dub[studio]\"",
+        "runLabel": "Nəyin hazır olduğuna baxın",
+        "run": "voxa doctor"
+      },
+      "docker": {
+        "body": "Obraz əmr sətrini və ya konsolu işə salır. Dublyaj videonuzun yanına yazılır.",
+        "command": "docker run --rm -v \"$PWD:/data\" ghcr.io/akshinmrv/voxa talk.mp4 --target_lang ru",
+        "more": "Bütün yollar, GPU və silmə qaydası INSTALL.md-də"
+      },
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "copyLabel": "Əmri kopyala"
+    },
+    "cli": {
+      "title": "Studio-da hər iş həm də əmrdir.",
+      "lead": "Studio sizin özünüzün yazacağınız eyni voxa əmrini işlədir.",
+      "rows": [
+        {
+          "command": "voxa talk.mp4 --target_lang ru",
+          "what": "talk_dubbed_ru.mp4 faylını yazır"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang tr --tts chatterbox",
+          "what": "Danışanın səsini klonlayır"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang fr --translator ollama --tts piper",
+          "what": "İnternetsiz işləyir"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang de --review",
+          "what": "Tərcümədən sonra dayanır"
+        },
+        {
+          "command": "voxa talk.mp4 --target_lang es --subtitles-only",
+          "what": "Yalnız altyazı, səssiz"
+        },
+        {
+          "command": "voxa interview.mp4 --target_lang de --diarize",
+          "what": "Hər danışana ayrı səs"
+        }
+      ],
+      "usage": "Bütün seçimlər USAGE.md-də"
+    },
+    "faq": {
+      "title": "Tez-tez verilən suallar",
+      "items": [
+        {
+          "q": "Dublyaj sinxrondan çıxırmı?",
+          "a": "Xeyr. Hər cümlə orijinal cümlənin başladığı yerdən başlayır, ona görə dublyaj otuzuncu dəqiqədə də danışanla bərabərdir. Nitq ən çox 1,25 dəfə sürətlənir və deyilən heç nə kəsilmir."
+        },
+        {
+          "q": "Dodaq hərəkətinə uyğunlaşdırırmı?",
+          "a": "Xeyr. Voxa hər cümlənin vaxtını saxlayır, dodaqların hərəkətini yox."
+        },
+        {
+          "q": "İnternetsiz işləyə bilərmi?",
+          "a": "Bəli, modellər diskə yüklənəndən sonra: Whisper lokal transkripsiya edir, Ollama tərcümə edir, Piper və ya klonlama mühərriki səsləndirir. Standart Google və Edge isə internet istəyir."
+        },
+        {
+          "q": "Hansı dilləri dəstəkləyir?",
+          "a": "Whisper təxminən 100 dili mətnə çevirir, bəzilərini digərlərindən xeyli yaxşı. Seçə biləcəyiniz səslər hədəf dildən və səs mühərrikindən asılıdır."
+        },
+        {
+          "q": "GPU lazımdırmı?",
+          "a": "Xeyr, hər şey CPU-da işləyir. NVIDIA GPU səs klonlamanı xeyli sürətləndirir və Voxa ona uyğun PyTorch versiyasını quraşdırır."
+        },
+        {
+          "q": "Kommersiya məqsədilə istifadə edə bilərəmmi?",
+          "a": "Voxa-nın öz kodu MIT lisenziyalıdır. İşlətdiyi mühərrik və modellərin öz şərtləri var, bəziləri daha sərtdir: README-dəki «Commercial use» cədvəli və Mühərriklər səhifəsi hansının nəyə icazə verdiyini göstərir."
+        },
+        {
+          "q": "Windows quraşdırıcı barədə niyə xəbərdarlıq edir?",
+          "a": "Quraşdırıcı hələ kod imzası ilə imzalanmayıb. «More info», sonra «Run anyway» seçin. Mənbə kodu və build-lər GitHub-da açıqdır."
+        },
+        {
+          "q": "Öz səs serverimi qoşa bilərəmmi?",
+          "a": "Bəli. OpenAI-nin səs API-si olan istənilən server --openai-tts-base-url ilə işləyir."
+        }
+      ]
+    },
+    "close": {
+      "title": "Bir videodan başlayın.",
+      "lead": "Quraşdırın, video əlavə edin, dil seçin. Yeddi addımı Studio özü edir.",
+      "other": "Digər sistemlər",
+      "shotAlt": "Mühərriklər səhifəsi: Chatterbox və Demucs quraşdırılıb, VoxCPM2 quraşdırılmağa hazırdır, hər birinin lisenziyası ilə",
+      "shot": "Mühərriklər səhifəsi Chatterbox, VoxCPM2 və Demucs-u bir kliklə quraşdırır, əvvəlcə isə hər lisenziyanın nəyə icazə verdiyini yazır."
+    },
+    "footer": {
+      "statement": "Voxa Bakıda, Servoogle-da Akshin Miranov tərəfindən hazırlanır və MIT lisenziyası ilə paylanır.",
+      "source": "Mənbə kodu",
+      "releases": "Buraxılışlar",
+      "docs": "Sənədlər",
+      "pypi": "PyPI",
+      "licence": "Lisenziya",
+      "author": "Akshin Miranov GitHub-da",
+      "links": "Keçidlər"
     }
   },
-  "Voices": {
-    "label": "Səslər",
-    "title": "OpenAI səslərini dinlə",
-    "subtitle": "Altı OpenAI mətn-nitq səsi (tts-1-hd). Birini seç və oynat.",
-    "sample": "“Voxa dubs your videos into another language and keeps them in sync with the speaker.”"
-  },
-  "Why": {
-    "label": "Niyə Voxa",
-    "title": "Dublyaj heç vaxt danışandan geri qalmır.",
-    "body": "Sadə alətlər klipləri birləşdirir və sürüşür. Voxa hər klipi mənbə zaman oxuna bağlayır — dublyaj danışana kilidli qalır, artan gecikmə yoxdur, əl ilə yenidən sinxronlaşdırma yoxdur."
-  },
-  "Features": {
-    "label": "İmkanlar",
-    "title": "Pipeline üçün lazım olan hər şey",
-    "subtitle": "Tam dublyaj alət zənciri — transkripsiyadan son montaja qədər — bir əmrdə.",
-    "items": [
-      {
-        "icon": "target",
-        "title": "Kilidli yerləşdirmə",
-        "body": "Hər klip mənbə zaman oxuna sancılır. Sürüşmə sıfırda qalır."
-      },
-      {
-        "icon": "audio-lines",
-        "title": "Dörd TTS mühərriki",
-        "body": "Edge, OpenAI, Piper (offline) və XTTS səs klonlama."
-      },
-      {
-        "icon": "languages",
-        "title": "Kontekst-məlumatlı tərcümə",
-        "body": "Google, Ollama, OpenAI və ya Anthropic — tam cümlə konteksti ilə tərcümə."
-      },
-      {
-        "icon": "gauge",
-        "title": "Keyfiyyət qapısı",
-        "body": "Opsional WER ballama hədəfə çatmayan sətirləri yenidən sintez edir."
-      },
-      {
-        "icon": "server",
-        "title": "Self-host olunan",
-        "body": "İstənilən OpenAI-uyğun TTS endpoint-i --openai-tts-base-url ilə qoş."
-      },
-      {
-        "icon": "refresh-cw",
-        "title": "Davam etdirilə bilən",
-        "body": "Checkpoint-lər dayanıb dəqiq qaldığınız yerdən davam etməyə imkan verir."
-      }
-    ]
-  },
-  "HowItWorks": {
-    "label": "Necə işləyir",
-    "title": "Yeddi addım, bir əmr",
-    "subtitle": "Voxa xam audiodan sinxron dublyaja qədər deterministik pipeline işlədir.",
-    "steps": [
-      { "title": "Audio çıxarış", "body": "ffmpeg ilə mənbə videodan audio zolağını çıxar." },
-      { "title": "Denoise", "body": "Transkripsiya dəqiq qalsın deyə fon səs-küyünü təmizlə." },
-      { "title": "Transkripsiya", "body": "Whisper nitqi zamanlanmış mətnə çevirir." },
-      { "title": "Cümlələri birləşdir", "body": "Fraqmentləri təbii, tərcümə oluna bilən cümlələrə qrupla." },
-      { "title": "Tərcümə", "body": "LLM tam cümlə konteksti ilə tərcümə edir." },
-      { "title": "Sintez", "body": "Seçilmiş TTS mühərriki hər sətri səsləndirir." },
-      { "title": "Montaj", "body": "Hər klipi zaman oxuna bağla və videonu yenidən montajla." }
-    ]
-  },
-  "Models": {
-    "label": "Dəstəklənən modellər",
-    "title": "Mühərrikini seç",
-    "subtitle": "Transkripsiya, tərcümə və nitqi öz quraşdırmana uyğun birləşdir.",
-    "colStage": "Mərhələ",
-    "colOptions": "Seçimlər",
-    "colNotes": "Qeydlər",
-    "rows": [
-      {
-        "stage": "Transkripsiya",
-        "options": "Whisper (faster-whisper / openai-whisper)",
-        "notes": "Lokal işləyir, müxtəlif model ölçüləri"
-      },
-      {
-        "stage": "Tərcümə",
-        "options": "Google · Ollama · OpenAI · Anthropic",
-        "notes": "Pulsuz Google və ya kontekst-məlumatlı LLM-lər"
-      },
-      {
-        "stage": "Mətn-nitq (TTS)",
-        "options": "Edge · OpenAI · Piper · XTTS",
-        "notes": "Bulud, offline və ya səs klonlama"
-      }
-    ]
-  },
-  "Install": {
-    "label": "Quraşdırma",
-    "title": "Voxa-nı quraşdırın",
-    "subtitle": "Windows-da quraşdırıcını yükləyin, istənilən sistemdə isə bir sətirlə quraşdırın. Hər iki halda Voxa, onun işlədiyi Python, Windows və macOS-da FFmpeg və Voxa Studio qısayolu gəlir.",
-    "setupTitle": "Windows: VoxaSetup.exe",
-    "setupBody": "Yalnız sizin istifadəçiniz üçün, administrator hüququ olmadan quraşdırıcı. Voxa-nı, işlədiyi Python-u və Voxa Studio-nu bir qovluğa qoyur, Start menyusuna qısayol əlavə edir, FFmpeg yoxdursa onu winget ilə qurur və silmək üçün Apps & features-də görünür.",
-    "setupButton": "VoxaSetup.exe-ni yüklə",
-    "setupSize": "Yükləmə 11 MB-dır, həmişə ən yeni reliz. Quraşdırarkən qalanını özü endirir: təxminən 1 GB, çoxu PyTorch.",
-    "setupUnsigned": "Hələ kod imzası yoxdur, ona görə Windows “Windows protected your PC” deyə bilər: More info, sonra Run anyway seçin. Brauzer də faylı saxlamaq istədiyinizi soruşa bilər.",
-    "oneLine": "Və ya bir sətirlə, istənilən sistemdə",
-    "windowsLabel": "windows · powershell",
-    "windows": "irm https://voxa.servoogle.com/install.ps1 | iex",
-    "unixLabel": "macos · linux",
-    "unix": "curl -fsSL https://voxa.servoogle.com/install.sh | sh",
-    "runLabel": "run",
-    "run": "voxa studio",
-    "note": "Python artıq varsa, pipx install \"voxa-dub[serve]\" də işləyir. voxa doctor nəyin hazır, nəyin çatışmadığını göstərir."
-  },
-  "QuickStart": {
-    "label": "Sürətli başlanğıc",
-    "title": "Ən çox işlənən əmrlər",
-    "subtitle": "Kopyala, yapışdır, dublyaj et.",
-    "tabs": [
-      {
-        "name": "Dublyaj",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang ru"
-      },
-      {
-        "name": "Səs klonlama",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang tr --tts xtts --voice_sample me.wav"
-      },
-      {
-        "name": "Offline",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang de --translator ollama --tts piper"
-      },
-      {
-        "name": "Self-host",
-        "label": "bash",
-        "command": "voxa talk.mp4 --target_lang tr --tts openai --openai-tts-base-url http://localhost:8080/v1"
-      }
-    ]
-  },
-  "Faq": {
-    "label": "FAQ",
-    "title": "Suallar və cavablar",
-    "items": [
-      {
-        "q": "Dublyaj sinxrondan çıxıb sürüşürmü?",
-        "a": "Xeyr. Voxa hər klipi mənbə zaman oxuna bağlayır, ona görə yerləşdirmə danışana kilidli qalır."
-      },
-      {
-        "q": "Tam offline işləyə bilərmi?",
-        "a": "Bəli — Whisper lokal, tərcümə üçün Ollama və nitq üçün Piper. Heç bir bulud çağırışı lazım deyil."
-      },
-      {
-        "q": "Öz TTS serverimi istifadə edə bilərəmmi?",
-        "a": "Bəli. İstənilən OpenAI-uyğun endpoint --openai-tts-base-url ilə işləyir."
-      },
-      {
-        "q": "Hansı dillər dəstəklənir?",
-        "a": "Whisper təxminən 100 mənbə dili əhatə edir; hədəf dillər seçdiyin TTS mühərrikindən asılıdır."
-      },
-      {
-        "q": "Doğrudanmı pulsuzdur?",
-        "a": "Bəli, Voxa MIT lisenziyalıdır. İdarə etdiyi mühərriklərin və səslərin öz lisenziyaları var, bəzi offline səslər qeyri-kommersiyadır. Kommersiya istifadəsindən əvvəl NOTICE.md-ni yoxla."
-      }
-    ]
-  },
-  "Author": {
-    "label": "Müəllif",
-    "title": "Servoogle tərəfindən",
-    "body": "Voxa Servoogle-nin açıq mənbəli layihəsidir — Akshin Miranov tərəfindən yaradılıb və dəstəklənir. Praktik, self-host olunan alətlər; lock-in yox, telemetriya yox.",
-    "org": "Servoogle",
-    "orgTagline": "Açıq mənbəli developer alətləri",
-    "authorName": "Akshin Miranov",
-    "authorRole": "Yaradıcı və baxıcı",
-    "viewRepo": "Repozitoriyaya bax",
-    "viewProfile": "GitHub profili"
-  },
-  "Footer": {
-    "tagline": "İstənilən videonu dublyaj et, sinxronu qoru.",
-    "license": "MIT Lisenziya",
-    "builtBy": "Servoogle tərəfindən",
-    "github": "GitHub",
-    "docs": "Sənədlər",
-    "licenseLink": "Lisenziya"
-  },
   "Common": {
-    "months": ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"],
+    "months": [
+      "yan",
+      "fev",
+      "mar",
+      "apr",
+      "may",
+      "iyn",
+      "iyl",
+      "avq",
+      "sen",
+      "okt",
+      "noy",
+      "dek"
+    ],
     "languageLabel": "Dil",
     "themeLabel": "Temanı dəyiş",
     "copy": "Kopyala",
