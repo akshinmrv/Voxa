@@ -1,48 +1,48 @@
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Download } from "lucide-react";
-import { DOWNLOAD_PATH } from "@/lib/site";
-import { screen } from "./screens";
+import { DOWNLOAD_PATH, SITE } from "@/lib/site";
+import { GithubIcon } from "@/components/icons/github";
+import { SyncStrip } from "./sync-strip";
+import { Lines } from "./lines";
 
 export function Close() {
   const t = useTranslations("Landing.close");
   const hero = useTranslations("Landing.hero");
-  const shot = screen("engines", useLocale());
+  const install = useTranslations("Landing.install.tabs");
+
+  const chips = [
+    { href: DOWNLOAD_PATH, label: install("windows") },
+    { href: "#install", label: install("unix") },
+    { href: "#install", label: install("pipx") },
+    { href: "#install", label: install("docker") },
+  ];
 
   return (
-    <section id="start" className="lp-section" aria-labelledby="start-title">
-      <div className="lp-container">
-        <div className="lp-grid lp-close__head">
-          <div>
-            <h2 id="start-title">{t("title")}</h2>
-            <p className="lead">{t("lead")}</p>
-          </div>
-          <div className="lp-actions">
-            <a className="lp-btn lp-btn--secondary" href={DOWNLOAD_PATH}>
-              <Download aria-hidden />
-              {hero("download")}
-            </a>
-            <a className="lp-btn lp-btn--secondary" href="#install">
-              {t("other")}
-            </a>
-          </div>
+    <section id="start" className="lp-section lp-close" aria-labelledby="start-title">
+      <div className="lp-container lp-close__inner">
+        <h2 id="start-title" className="lp-gradient">
+          <Lines text={t("title")} />
+        </h2>
+        <p className="lp-hero__lead">{t("lead")}</p>
+        <div className="lp-actions">
+          <a className="lp-btn lp-btn--primary" href={DOWNLOAD_PATH}>
+            <Download aria-hidden />
+            {hero("download")}
+          </a>
+          <a className="lp-btn lp-btn--glass" href={SITE.repo} target="_blank" rel="noopener noreferrer">
+            <GithubIcon />
+            GitHub
+          </a>
         </div>
-        <figure>
-          <div className="lp-shot lp-shot--wide" data-slot="engines" data-kind="product" data-alt={t("shotAlt")}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP captures with their own srcset */}
-            <img
-              src={shot.src}
-              srcSet={shot.srcSet}
-              sizes="(min-width: 90rem) 1312px, 92vw"
-              width={shot.width}
-              height={shot.height}
-              alt={t("shotAlt")}
-              loading="lazy"
-              decoding="async"
-            />
-          </div>
-          <figcaption className="lp-caption">{t("shot")}</figcaption>
-        </figure>
+        <ul className="lp-chips" aria-label={t("other")}>
+          {chips.map((chip) => (
+            <li key={chip.label}>
+              <a href={chip.href}>{chip.label}</a>
+            </li>
+          ))}
+        </ul>
       </div>
+      <SyncStrip label={hero("stripLabel")} />
     </section>
   );
 }

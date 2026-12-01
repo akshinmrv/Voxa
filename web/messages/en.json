@@ -18,19 +18,49 @@
       "sections": "Sections"
     },
     "hero": {
-      "title": "Every line lands where it was spoken.",
-      "lead": "Voxa dubs a video into another language on your own computer.",
+      "badge": "Voxa 2.1.2 is out",
+      "badgeLink": "See what changed",
+      "title1": "Dub any video.",
+      "title2": "Keep every line in sync.",
+      "lead": "The free, open-source alternative to paid dubbing services. It runs on your own computer, with no account and no API key.",
       "download": "Download for Windows",
       "other": "macOS and Linux",
-      "facts": "VoxaSetup.exe, 11 MB, for 64-bit Windows. It fetches about 1 GB more as it installs.",
-      "free": "Free and open source under the MIT licence. No account, no API key.",
+      "facts": "VoxaSetup.exe, 11 MB, 64-bit Windows. MIT licence.",
+      "original": "original",
+      "dub": "dub",
+      "stripLabel": "An animated drawing of an original waveform above its dub: every dubbed line starts at the same moment as the line it translates.",
       "shotAlt": "Voxa Studio showing a finished dub: a timeline of lines above the video, and each translated line next to its original"
     },
+    "showcase": {
+      "title": "The whole dub in one window.",
+      "lead": "Voxa Studio shows every line beside the moment it was spoken. Change one, and only that line is voiced again.",
+      "tabs": {
+        "dub": "Finished dub",
+        "studio": "New dub",
+        "voices": "Voices",
+        "engines": "Engines"
+      },
+      "captions": {
+        "dub": "Each translated line next to its original, with how long it may run.",
+        "studio": "Pick the languages, the translator and the voice, or preview the first 20 seconds.",
+        "voices": "Hear any voice before you choose it, or keep a clip of one person to clone.",
+        "engines": "Install Chatterbox, VoxCPM2 and Demucs with one click, and read each licence first."
+      },
+      "alts": {
+        "dub": "Voxa Studio showing a finished dub: a timeline of lines above the video, and each translated line next to its original",
+        "studio": "The Studio page: the languages, the translators, and the seven steps a dub goes through",
+        "voices": "The Voices page: the Edge voices for a language, each with a button that plays it",
+        "engines": "The Engines page: Chatterbox and Demucs installed, VoxCPM2 ready to install, each with its licence"
+      }
+    },
     "sync": {
-      "title": "Each line is pinned to its moment.",
+      "title": "Stacked clips drift. Pinned lines don't.",
       "lead": "A translated line is rarely as long as the original. Stack the clips one after another and the error adds up.",
-      "figure": "18 s",
-      "figureText": "How far behind the speaker a three-minute clip ended when we placed each translated clip after the last one.",
+      "figure": "18",
+      "unit": "s",
+      "figureText": "behind the speaker after three minutes, when each clip simply follows the last. We measured it.",
+      "zero": "0",
+      "zeroText": "of drift that adds up with Voxa: a line may start up to 0.4 s late, and the next pause takes it back.",
       "diagramLabel": "Diagram: the same six lines placed end to end fall further behind the original with every line; placed by Voxa, each one starts where its original started.",
       "tracks": {
         "original": "Original",
@@ -40,48 +70,56 @@
       "rules": [
         {
           "title": "Starts on time",
-          "body": "Every line begins where its original line began."
+          "body": "Every line begins where its original line began.",
+          "readout": "±0 s"
         },
         {
           "title": "Faster, within limits",
-          "body": "A long line uses the pause after it, then plays faster, never past 1.25×."
+          "body": "A long line uses the pause after it, then plays faster, never past 1.25×.",
+          "readout": "≤ 1.25×"
         },
         {
           "title": "Late, then caught up",
-          "body": "It may push the next line up to 0.4 s late; the next pause takes that back."
+          "body": "It may push the next line up to 0.4 s late; the next pause takes that back.",
+          "readout": "≤ 0.4 s"
         },
         {
           "title": "Shorter, never cut",
-          "body": "If it still doesn't fit, the LLM translator says it in fewer words."
+          "body": "If it still doesn't fit, the LLM translator says it in fewer words.",
+          "readout": "0 cut"
+        }
+      ],
+      "caption": "Six lines on one timeline. Each box is a clip; a dashed tick marks where its original line began."
+    },
+    "features": {
+      "title": "Every line, under your control.",
+      "lead": "The parts of a dub you actually touch.",
+      "items": [
+        {
+          "title": "Fix the translation first",
+          "body": "Stop once the lines are translated, correct them, then voice them."
+        },
+        {
+          "title": "Hear 20 seconds first",
+          "body": "Dub only the start to check the voice and the translation."
+        },
+        {
+          "title": "Change one line",
+          "body": "Edit a line and save: only that line is voiced again."
+        },
+        {
+          "title": "Clone the speaker",
+          "body": "Chatterbox, VoxCPM2 or XTTS clone a voice on your own computer."
+        },
+        {
+          "title": "A voice per speaker",
+          "body": "Each speaker in an interview keeps a voice of their own."
+        },
+        {
+          "title": "Keep the music",
+          "body": "Demucs lifts the speech out, so the music and effects stay at full volume."
         }
       ]
-    },
-    "studio": {
-      "title": "Read every line before it's spoken.",
-      "lead": "Voxa Studio is the app: add videos, pick the languages and engines, start.",
-      "setup": {
-        "title": "Several videos, several languages",
-        "body": "Each language is a dub of its own, and they share one transcription.",
-        "alt": "The Studio page: the languages, the translators, and the seven steps a dub goes through"
-      },
-      "preview": {
-        "figure": "20 s",
-        "title": "Hear the start first",
-        "body": "Dub only the first 20 seconds to check the voice and the translation."
-      },
-      "review": {
-        "title": "Fix the translation",
-        "body": "Stop once the lines are translated, correct them, then press Voice it."
-      },
-      "revoice": {
-        "title": "Change one line",
-        "body": "Edit a line and save with Ctrl+S: only that line is voiced again."
-      },
-      "voices": {
-        "title": "Hear a voice before you pick it",
-        "body": "Keep a clip of 3 to 30 seconds of one person to clone their voice.",
-        "alt": "The Voices page: the Edge voices for a language, each with a button that plays it"
-      }
     },
     "engines": {
       "title": "Free by default. Swap any engine.",
@@ -233,11 +271,9 @@
       ]
     },
     "close": {
-      "title": "Start with one video.",
+      "title": "Dub your first video.",
       "lead": "Install it, add a video, pick a language. Studio does the seven steps.",
-      "other": "Other systems",
-      "shotAlt": "The Engines page: Chatterbox and Demucs installed, VoxCPM2 ready to install, each with its licence",
-      "shot": "The Engines page installs Chatterbox, VoxCPM2 and Demucs with one click, and says what each licence allows first."
+      "other": "Other systems"
     },
     "footer": {
       "statement": "Voxa is made in Baku by Akshin Miranov at Servoogle, and released under the MIT licence.",

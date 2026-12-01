@@ -18,19 +18,49 @@
       "sections": "Bölümler"
     },
     "hero": {
-      "title": "Her cümle söylendiği anda duyulur.",
-      "lead": "Voxa, videonuzu kendi bilgisayarınızda başka bir dile dublaj eder.",
+      "badge": "Voxa 2.1.2 çıktı",
+      "badgeLink": "Neler değişti",
+      "title1": "Her videoyu dublaj edin.",
+      "title2": "Her cümle senkron kalsın.",
+      "lead": "Ücretli dublaj servislerinin ücretsiz, açık kaynak alternatifi. Kendi bilgisayarınızda çalışır: ne hesap ne de API anahtarı gerekir.",
       "download": "Windows için indir",
       "other": "macOS ve Linux",
-      "facts": "VoxaSetup.exe, 11 MB, 64 bit Windows için. Kurulurken yaklaşık 1 GB daha indirir.",
-      "free": "MIT lisansıyla ücretsiz ve açık kaynak. Hesap ya da API anahtarı gerekmez.",
+      "facts": "VoxaSetup.exe, 11 MB, 64 bit Windows. MIT lisansı.",
+      "original": "orijinal",
+      "dub": "dublaj",
+      "stripLabel": "Orijinal ses dalgası ve altında dublajı, hareketli çizimle: her dublaj cümlesi çevirdiği cümleyle aynı anda başlar.",
       "shotAlt": "Bitmiş bir dublajı gösteren Voxa Studio: videonun üstünde cümlelerin zaman çizelgesi, her çeviri kendi orijinalinin yanında"
     },
+    "showcase": {
+      "title": "Tüm dublaj tek bir pencerede.",
+      "lead": "Voxa Studio her cümleyi söylendiği anın yanında gösterir. Birini değiştirirseniz yalnızca o cümle yeniden seslendirilir.",
+      "tabs": {
+        "dub": "Bitmiş dublaj",
+        "studio": "Yeni dublaj",
+        "voices": "Sesler",
+        "engines": "Motorlar"
+      },
+      "captions": {
+        "dub": "Her çeviri kendi orijinalinin yanında, ne kadar uzun olabileceğiyle.",
+        "studio": "Dilleri, çevirmeni ve sesi seçin ya da ilk 20 saniyeyi önizleyin.",
+        "voices": "Herhangi bir sesi seçmeden önce dinleyin ya da klonlamak için bir kişinin klibini saklayın.",
+        "engines": "Chatterbox, VoxCPM2 ve Demucs'u tek tıkla kurun, önce her birinin lisansını okuyun."
+      },
+      "alts": {
+        "dub": "Bitmiş bir dublajı gösteren Voxa Studio: videonun üstünde cümlelerin zaman çizelgesi, her çeviri kendi orijinalinin yanında",
+        "studio": "Studio sayfası: diller, çevirmenler ve bir dublajın geçtiği yedi adım",
+        "voices": "Sesler sayfası: bir dilin Edge sesleri, her birinin yanında dinleme düğmesi",
+        "engines": "Motorlar sayfası: Chatterbox ve Demucs kurulu, VoxCPM2 kurulmaya hazır, her biri lisansıyla"
+      }
+    },
     "sync": {
-      "title": "Her cümle kendi anına bağlanır.",
+      "title": "Art arda klipler kayar. Bağlı cümleler kaymaz.",
       "lead": "Çeviri, orijinal cümleyle nadiren aynı uzunluktadır. Klipleri art arda dizerseniz hata birikir.",
-      "figure": "18 sn",
-      "figureText": "Her çeviri klibini bir öncekinin ardına koyduğumuzda üç dakikalık bir videonun sonunda dublaj konuşmacının bu kadar gerisinde kaldı.",
+      "figure": "18",
+      "unit": "sn",
+      "figureText": "Her klip sadece bir öncekinin ardından geldiğinde, üç dakika sonra dublaj konuşmacının bu kadar gerisinde kaldı. Bunu biz ölçtük.",
+      "zero": "0",
+      "zeroText": "Voxa'da biriken kayma: bir cümle en fazla 0,4 sn geç başlayabilir, bir sonraki duraklama bunu geri alır.",
       "diagramLabel": "Diyagram: aynı altı cümle art arda dizildiğinde her cümlede orijinalin biraz daha gerisine düşer; Voxa'da her biri orijinalinin başladığı yerde başlar.",
       "tracks": {
         "original": "Orijinal",
@@ -40,48 +70,56 @@
       "rules": [
         {
           "title": "Zamanında başlar",
-          "body": "Her cümle, orijinal cümlenin başladığı yerde başlar."
+          "body": "Her cümle, orijinal cümlenin başladığı yerde başlar.",
+          "readout": "±0 sn"
         },
         {
           "title": "Hızın bir sınırı var",
-          "body": "Uzun bir cümle ardındaki duraklamayı kullanır, sonra hızlanır ama asla 1,25 katını geçmez."
+          "body": "Uzun bir cümle ardındaki duraklamayı kullanır, sonra hızlanır ama asla 1,25 katını geçmez.",
+          "readout": "≤ 1,25×"
         },
         {
           "title": "Gecikme birikmez",
-          "body": "Sonraki cümleyi en fazla 0,4 sn geciktirebilir; bir sonraki duraklama bunu geri alır."
+          "body": "Sonraki cümleyi en fazla 0,4 sn geciktirebilir; bir sonraki duraklama bunu geri alır.",
+          "readout": "≤ 0,4 sn"
         },
         {
           "title": "Kısalır, kesilmez",
-          "body": "Yine sığmazsa LLM çevirmeni onu daha az kelimeyle söyler."
+          "body": "Yine sığmazsa LLM çevirmeni onu daha az kelimeyle söyler.",
+          "readout": "0 kesinti"
+        }
+      ],
+      "caption": "Tek bir zaman çizelgesinde altı cümle. Her kutu bir klip; kesik çizgi orijinal cümlenin başladığı yeri gösterir."
+    },
+    "features": {
+      "title": "Her cümle sizin kontrolünüzde.",
+      "lead": "Dublajın gerçekten dokunduğunuz kısımları.",
+      "items": [
+        {
+          "title": "Önce çeviriyi düzeltin",
+          "body": "Cümleler çevrilince durun, düzeltin, sonra seslendirin."
+        },
+        {
+          "title": "Önce 20 saniye dinleyin",
+          "body": "Sesi ve çeviriyi kontrol etmek için yalnızca başını dublaj edin."
+        },
+        {
+          "title": "Tek bir cümleyi değiştirin",
+          "body": "Cümleyi düzenleyip kaydedin: yalnızca o cümle yeniden seslendirilir."
+        },
+        {
+          "title": "Konuşmacının sesini klonlayın",
+          "body": "Chatterbox, VoxCPM2 ya da XTTS sesi kendi bilgisayarınızda klonlar."
+        },
+        {
+          "title": "Her konuşmacıya kendi sesi",
+          "body": "Bir röportajda her konuşmacı kendi sesini korur."
+        },
+        {
+          "title": "Müzik kalsın",
+          "body": "Demucs konuşmayı ayırır, müzik ve efektler tam seste kalır."
         }
       ]
-    },
-    "studio": {
-      "title": "Her cümleyi seslendirilmeden okuyun.",
-      "lead": "Voxa Studio uygulamanın kendisi: video ekleyin, dilleri ve motorları seçin, başlatın.",
-      "setup": {
-        "title": "Birkaç video, birkaç dil",
-        "body": "Her dil ayrı bir dublajdır ve hepsi aynı transkripsiyonu kullanır.",
-        "alt": "Studio sayfası: diller, çevirmenler ve bir dublajın geçtiği yedi adım"
-      },
-      "preview": {
-        "figure": "20 sn",
-        "title": "Önce başını dinleyin",
-        "body": "Sesi ve çeviriyi kontrol etmek için yalnızca ilk 20 saniyeyi dublaj edin."
-      },
-      "review": {
-        "title": "Çeviriyi düzeltin",
-        "body": "Cümleler çevrilince durun, düzeltin, sonra «Seslendir»e basın."
-      },
-      "revoice": {
-        "title": "Tek bir cümleyi değiştirin",
-        "body": "Cümleyi düzenleyip Ctrl+S ile kaydedin: yalnızca o cümle yeniden seslendirilir."
-      },
-      "voices": {
-        "title": "Sesi seçmeden önce dinleyin",
-        "body": "Sesini klonlamak istediğiniz kişiden 3 ile 30 saniyelik bir klip saklayın.",
-        "alt": "Sesler sayfası: bir dilin Edge sesleri, her birinin yanında dinleme düğmesi"
-      }
     },
     "engines": {
       "title": "Varsayılanı ücretsiz, her motor değişir.",
@@ -233,11 +271,9 @@
       ]
     },
     "close": {
-      "title": "Bir videoyla başlayın.",
+      "title": "İlk videonuzu dublaj edin.",
       "lead": "Kurun, video ekleyin, dil seçin. Yedi adımı Studio kendisi yapar.",
-      "other": "Diğer sistemler",
-      "shotAlt": "Motorlar sayfası: Chatterbox ve Demucs kurulu, VoxCPM2 kurulmaya hazır, her biri lisansıyla",
-      "shot": "Motorlar sayfası Chatterbox, VoxCPM2 ve Demucs'u tek tıkla kurar ve önce her lisansın neye izin verdiğini yazar."
+      "other": "Diğer sistemler"
     },
     "footer": {
       "statement": "Voxa, Bakü'de Servoogle'da Akshin Miranov tarafından geliştiriliyor ve MIT lisansıyla dağıtılıyor.",

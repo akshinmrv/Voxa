@@ -1,6 +1,6 @@
 import { useTranslations } from "next-intl";
 import { SITE } from "@/lib/site";
-import { LocaleLinks } from "./landing-header";
+import { LocaleLinks, VoxaMark } from "./landing-header";
 
 export function LandingFooter() {
   const t = useTranslations("Landing.footer");
@@ -16,9 +16,15 @@ export function LandingFooter() {
 
   return (
     <footer className="lp-footer">
-      <div className="lp-container lp-grid">
-        <p className="lp-footer__statement">{t("statement")}</p>
-        <div className="lp-footer__nav">
+      <div className="lp-container lp-footer__row">
+        <div>
+          <a href="#top" className="lp-wordmark" aria-label={SITE.name}>
+            <VoxaMark />
+            <span>{SITE.name}</span>
+          </a>
+          <p className="lp-footer__statement">{t("statement")}</p>
+        </div>
+        <div className="lp-footer__end">
           <ul className="lp-footer__links" aria-label={t("links")}>
             {links.map((link) => (
               <li key={link.href}>

@@ -57,7 +57,7 @@ export function InstallSwitcher({ tabs, label }: { tabs: Tab[]; label: string })
         <section
           key={tab.id}
           id={`install-${tab.id}`}
-          className="lp-panel"
+          className="lp-route"
           role={ready ? "tabpanel" : undefined}
           aria-labelledby={ready ? `install-tab-${tab.id}` : undefined}
           aria-label={ready ? undefined : tab.label}
