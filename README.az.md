@@ -1,8 +1,9 @@
 <div align="center">
 
-# Voxa
+<a href="https://voxa.servoogle.com/az"><img src="docs/assets/banner-az.png" width="880" alt="Voxa. Videonu dublyaj edin. Hər cümlə sinxron qalsın."></a>
 
-**Videoları başqa dillərə dublyaj edir, səsi danışanla eyni vaxtda saxlayır.**
+Pullu dublyaj xidmətlərinin pulsuz, açıq mənbəli alternativi.<br>
+Öz kompüterinizdə işləyir: hesab da, API açarı da lazım deyil.
 
 [![CI](https://github.com/akshinmrv/Voxa/actions/workflows/ci.yml/badge.svg)](https://github.com/akshinmrv/Voxa/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/akshinmrv/Voxa?display_name=tag&sort=semver)](https://github.com/akshinmrv/Voxa/releases)
@@ -10,21 +11,21 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20to%203.14-blue.svg)](https://www.python.org/downloads/)
 
-[Windows üçün yüklə](https://voxa.servoogle.com/download) ·
+**[Windows üçün yüklə](https://voxa.servoogle.com/download)** ·
 [macOS və Linux-da quraşdır](docs/INSTALL.md#one-line-installer) ·
 [voxa.servoogle.com](https://voxa.servoogle.com/az)
 
 </div>
 
 Voxa videonu Whisper ilə mətnə çevirir, deyilənləri tərcümə edir, tərcüməni yeni səslə
-səsləndirir və görüntünün altına geri qoyur. Hamısı öz kompüterinizdə işləyir. Standart mühərriklər
-pulsuzdur, onlar üçün nə hesab, nə də API açarı lazımdır.
+səsləndirir və görüntünün altına geri qoyur. Standart mühərriklər pulsuzdur. Pullu və ya tam
+oflayn mühərrikə keçmək üçün bir ayarı dəyişmək kifayətdir.
 
 Voxa-nı fərqləndirən vaxtdır. Tərcümə olunmuş hər sətir orijinalda başladığı anda başlayır.
 Ona görə dublyaj danışanla yalnız birinci dəqiqədə yox, otuzuncu dəqiqədə də bərabər gedir.
 
 <p align="center">
-<img src="docs/assets/app-az.png" width="820" alt="Voxa Studio: hazır dublyajın sətirləri videonun yanında, hər biri deyildiyi anda">
+<img src="docs/assets/app-az.png" width="880" alt="Voxa Studio: hazır dublyajın sətirləri videonun yanında, hər biri deyildiyi anda">
 <br>
 <sub>Voxa Studio-da hazır dublyaj. Hər sətir videonun yanında, deyildiyi anın qarşısında
 durur. Birini dəyişsəniz, yalnız o sətir yenidən səsləndirilir.</sub>
@@ -37,12 +38,18 @@ sətir nadir hallarda orijinal qədər olur. Bir az uzun çıxan klip ondan sonr
 az geri itələyir və bu xəta yığılır. Üç dəqiqəlik videoda ölçdük: belə alət sonda danışandan
 18 saniyə geri qalırdı.
 
-Voxa gecikməni cəmləmir. Hər sətir orijinalda başladığı anda başlayır və növbəti sətir
-başlamazdan bir az əvvələ qədər vaxtı var. Uzun sətir özündən sonrakı fasiləyə keçə bilər.
-Bu da çatmasa, bir az sürətli səslənir, amma heç vaxt 1,25 dəfədən çox yox. Növbəti sətri ən
-çox 0,4 saniyə gecikdirə bilər, sonrakı fasilə bu gecikməni geri alır, ona görə gecikmə
-yığılmır. Yenə sığmayan sətri LLM tərcüməçi daha az sözlə yenidən deyir. Deyilən heç bir söz
-kəsilmir.
+<p align="center">
+<img src="docs/assets/sync-az.png" width="880" alt="Kliplər ardıcıl düzüləndə danışandan 18 s geri qalma, Voxa-da yığılan 0 s gecikmə. Aşağıda eyni altı sətir bir zaman xəttində: ardıcıl düzüləndə hər sətirlə daha çox geri qalır, Voxa-da hər biri orijinalının başladığı yerdən başlayır.">
+</p>
+
+Voxa gecikməni cəmləmir. Hər sətir dörd qayda ilə yerləşdirilir:
+
+| Qayda | Nə olur | Hədd |
+|---|---|---|
+| Vaxtında başlayır | Hər sətir orijinalda başladığı anda başlayır və növbəti sətir başlamazdan bir az əvvələ qədər vaxtı var. | ±0&nbsp;s |
+| Sürətin həddi var | Uzun sətir özündən sonrakı fasiləni işlədir, sonra bir az sürətli səslənir. | ≤&nbsp;1,25× |
+| Gecikmə yığılmır | Növbəti sətri bir az gecikdirə bilər. Sonrakı fasilə bunu geri alır, ona görə gecikmə yığılmır. | ≤&nbsp;0,4&nbsp;s |
+| Qısalır, kəsilmir | Yenə sığmırsa, LLM tərcüməçi onu daha az sözlə yenidən deyir. Deyilən heç bir söz kəsilmir. | 0&nbsp;kəsilmə |
 
 Bu qərardan daha iki şey çıxır. LLM tərcüməçiləri hər sətir üçün simvol limiti alır, ona görə
 tərcümə sonradan sıxışdırılmır, əvvəldən vaxta sığan şəkildə yazılır. Nitq isə yalnız
@@ -92,6 +99,10 @@ Bir və ya bir neçə video əlavə edirsiniz, dilləri və mühərrikləri seç
 gedərkən onun səhifəsində yeddi addım və loq görünür. Bitəndə sətirlər videonun yanında durur,
 ayrılan vaxtdan uzun olanlar işarələnir. Sətri dəyişib Ctrl+S ilə saxlayın və yenidən
 səsləndirin: yalnız dəyişdirdiyiniz sətirlər təzədən sintez olunur.
+
+| Yeni dublyaj | Səslər | Mühərriklər |
+|:---:|:---:|:---:|
+| <img src="docs/assets/studio-az.webp" width="280" alt="Studio səhifəsi: dillər, tərcüməçilər və dublyajın keçdiyi yeddi addım"> | <img src="docs/assets/voices-az.webp" width="280" alt="Səslər səhifəsi: bir dilin Edge səsləri, hər birinin yanında dinləmə düyməsi"> | <img src="docs/assets/engines-az.webp" width="280" alt="Mühərriklər səhifəsi: Chatterbox və Demucs quraşdırılıb, VoxCPM2 quraşdırılmağa hazırdır, hər birinin lisenziyası ilə"> |
 
 Bilməyə dəyər bir neçə şey:
 
