@@ -1,8 +1,9 @@
 <div align="center">
 
-# Voxa
+<a href="https://voxa.servoogle.com"><img src="https://raw.githubusercontent.com/akshinmrv/Voxa/main/docs/assets/banner-en.png" width="880" alt="Voxa. Dub any video. Keep every line in sync."></a>
 
-**Dub videos into other languages, in sync with the speaker.**
+The free, open-source alternative to paid dubbing services.<br>
+It runs on your own computer, with no account and no API key.
 
 [![CI](https://github.com/akshinmrv/Voxa/actions/workflows/ci.yml/badge.svg)](https://github.com/akshinmrv/Voxa/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/akshinmrv/Voxa?display_name=tag&sort=semver)](https://github.com/akshinmrv/Voxa/releases)
@@ -10,21 +11,21 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](https://github.com/akshinmrv/Voxa/blob/main/LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20to%203.14-blue.svg)](https://www.python.org/downloads/)
 
-[Download for Windows](https://voxa.servoogle.com/download) ·
+**[Download for Windows](https://voxa.servoogle.com/download)** ·
 [Install on macOS or Linux](https://github.com/akshinmrv/Voxa/blob/main/docs/INSTALL.md#one-line-installer) ·
 [voxa.servoogle.com](https://voxa.servoogle.com)
 
 </div>
 
 Voxa transcribes a video with Whisper, translates what was said, speaks the translation in a
-new voice and mixes it back under the picture. It runs on your own computer, and the default
-engines are free and need neither an account nor an API key.
+new voice and mixes it back under the picture. The default engines are free; the paid and the
+fully offline ones are a setting away.
 
 What it does differently is timing. Every translated line starts where the original line
 started, so the dub is still with the speaker in the thirtieth minute, not only the first.
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/akshinmrv/Voxa/main/docs/assets/app-en.png" width="820" alt="Voxa Studio: a finished dub's lines beside its video, each at the moment it was spoken">
+<img src="https://raw.githubusercontent.com/akshinmrv/Voxa/main/docs/assets/app-en.png" width="880" alt="Voxa Studio: a finished dub's lines beside its video, each at the moment it was spoken">
 <br>
 <sub>A finished dub in Voxa Studio. Each line sits next to the video at the moment it was
 spoken; change one and only that line is voiced again.</sub>
@@ -37,12 +38,18 @@ is rarely as long as the original, so a clip that runs a little long pushes ever
 a little later, and the error adds up. On a three-minute clip we measured that approach ending
 18 seconds behind the speaker.
 
-Voxa keeps no running total. Each line starts where its original line started, and has until
-just before the next line begins. A long line can use the pause after it. If that isn't enough,
-it is played a little faster, never more than 1.25 times, and may start the next line up to
-0.4 seconds late, which the next pause takes back, so the lag never adds up. A line that still
-doesn't fit is said again in fewer words by the LLM translator. Nothing that is said is cut
-off.
+<p align="center">
+<img src="https://raw.githubusercontent.com/akshinmrv/Voxa/main/docs/assets/sync-en.png" width="880" alt="18 s behind the speaker when clips are placed end to end, 0 s of drift that adds up with Voxa. Below, the same six lines on one timeline: placed end to end they fall further behind with every line; placed by Voxa, each starts where its original started.">
+</p>
+
+Voxa keeps no running total. Each line is placed by four rules:
+
+| Rule | What happens | Limit |
+|---|---|---|
+| Starts on time | Every line begins where its original line began, and has until just before the next one. | ±0&nbsp;s |
+| Faster, within limits | A long line uses the pause after it, then plays faster. | ≤&nbsp;1.25× |
+| Late, then caught up | It may start the next line a little late; the next pause takes that back, so the lag never adds up. | ≤&nbsp;0.4&nbsp;s |
+| Shorter, never cut | If it still doesn't fit, the LLM translator says it again in fewer words. Nothing that is said is cut off. | 0&nbsp;cut |
 
 Two smaller choices follow from this. The LLM translators get a character budget for each line,
 so the translation is written to fit instead of being squeezed afterwards. And speech is only
@@ -91,6 +98,10 @@ You add one or more videos, choose the languages and engines, and start. While a
 page shows the seven steps and the log. When it's done, the lines sit next to the video, each
 marked if it's longer than the time it has. Edit a line, save with Ctrl+S and voice it again;
 only the lines you changed are synthesized.
+
+| New dub | Voices | Engines |
+|:---:|:---:|:---:|
+| <img src="https://raw.githubusercontent.com/akshinmrv/Voxa/main/docs/assets/studio-en.webp" width="280" alt="The Studio page: the languages, the translators, and the seven steps a dub goes through"> | <img src="https://raw.githubusercontent.com/akshinmrv/Voxa/main/docs/assets/voices-en.webp" width="280" alt="The Voices page: the Edge voices for a language, each with a button that plays it"> | <img src="https://raw.githubusercontent.com/akshinmrv/Voxa/main/docs/assets/engines-en.webp" width="280" alt="The Engines page: Chatterbox and Demucs installed, VoxCPM2 ready to install, each with its licence"> |
 
 Some things worth knowing about:
 

@@ -1,8 +1,9 @@
 <div align="center">
 
-# Voxa
+<a href="https://voxa.servoogle.com/tr"><img src="docs/assets/banner-tr.png" width="880" alt="Voxa. Her videoyu dublaj edin. Her cümle senkron kalsın."></a>
 
-**Videoları başka dillere dublajlar, sesi konuşanla aynı zamanda tutar.**
+Ücretli dublaj servislerinin ücretsiz, açık kaynak alternatifi.<br>
+Kendi bilgisayarınızda çalışır: ne hesap ne de API anahtarı gerekir.
 
 [![CI](https://github.com/akshinmrv/Voxa/actions/workflows/ci.yml/badge.svg)](https://github.com/akshinmrv/Voxa/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/akshinmrv/Voxa?display_name=tag&sort=semver)](https://github.com/akshinmrv/Voxa/releases)
@@ -10,21 +11,21 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%20to%203.14-blue.svg)](https://www.python.org/downloads/)
 
-[Windows için indir](https://voxa.servoogle.com/download) ·
+**[Windows için indir](https://voxa.servoogle.com/download)** ·
 [macOS ve Linux'ta kur](docs/INSTALL.md#one-line-installer) ·
 [voxa.servoogle.com](https://voxa.servoogle.com/tr)
 
 </div>
 
 Voxa bir videoyu Whisper ile yazıya döker, söyleneni çevirir, çeviriyi yeni bir sesle
-seslendirir ve görüntünün altına geri yerleştirir. Hepsi kendi bilgisayarınızda çalışır.
-Varsayılan motorlar ücretsizdir; hesap da API anahtarı da gerekmez.
+seslendirir ve görüntünün altına geri yerleştirir. Varsayılan motorlar ücretsizdir. Ücretli
+ya da tamamen çevrimdışı bir motora geçmek için tek bir ayarı değiştirmeniz yeterli.
 
 Voxa'yı farklı kılan zamanlamadır. Çevrilen her satır, orijinalde başladığı anda başlar. Bu
 yüzden dublaj konuşanla yalnızca ilk dakikada değil, otuzuncu dakikada da aynı yerdedir.
 
 <p align="center">
-<img src="docs/assets/app-tr.png" width="820" alt="Voxa Studio: bitmiş bir dublajın satırları videonun yanında, her biri söylendiği anda">
+<img src="docs/assets/app-tr.png" width="880" alt="Voxa Studio: bitmiş bir dublajın satırları videonun yanında, her biri söylendiği anda">
 <br>
 <sub>Voxa Studio'da bitmiş bir dublaj. Her satır videonun yanında, söylendiği anın hizasında
 durur. Birini değiştirirseniz yalnızca o satır yeniden seslendirilir.</sub>
@@ -37,12 +38,18 @@ satır nadiren orijinali kadar sürer. Biraz uzun çıkan bir klip kendisinden s
 geriye iter ve hata birikir. Üç dakikalık bir videoda ölçtük: bu yöntem sonunda konuşanın 18
 saniye gerisinde kalıyordu.
 
-Voxa gecikmeyi toplamaz. Her satır, orijinalde başladığı anda başlar ve bir sonraki satır
-başlamadan biraz öncesine kadar süresi vardır. Uzun bir satır arkasındaki duraksamayı
-kullanabilir. Bu da yetmezse biraz hızlı çalınır, ama asla 1,25 kattan fazla değil. Bir sonraki
-satırı en fazla 0,4 saniye geciktirebilir; ardından gelen duraksama bu gecikmeyi geri alır,
-böylece gecikme birikmez. Yine sığmayan satırı LLM çevirmeni daha az kelimeyle yeniden söyler.
-Söylenen hiçbir kelime kesilmez.
+<p align="center">
+<img src="docs/assets/sync-tr.png" width="880" alt="Klipler art arda dizildiğinde konuşanın 18 sn gerisinde kalma, Voxa'da biriken 0 sn kayma. Altta aynı altı satır tek bir zaman çizelgesinde: art arda dizildiğinde her satırda biraz daha geride kalır, Voxa'da her biri orijinalinin başladığı yerde başlar.">
+</p>
+
+Voxa gecikmeyi toplamaz. Her satır dört kurala göre yerleştirilir:
+
+| Kural | Ne olur | Sınır |
+|---|---|---|
+| Zamanında başlar | Her satır, orijinalde başladığı anda başlar ve bir sonraki satır başlamadan biraz öncesine kadar süresi vardır. | ±0&nbsp;sn |
+| Hızın bir sınırı var | Uzun bir satır arkasındaki duraksamayı kullanır, sonra biraz hızlı çalınır. | ≤&nbsp;1,25× |
+| Gecikme birikmez | Bir sonraki satırı biraz geciktirebilir. Ardından gelen duraksama bunu geri alır, böylece gecikme birikmez. | ≤&nbsp;0,4&nbsp;sn |
+| Kısalır, kesilmez | Yine sığmazsa LLM çevirmeni onu daha az kelimeyle yeniden söyler. Söylenen hiçbir kelime kesilmez. | 0&nbsp;kesinti |
 
 Bu karardan iki şey daha çıkar. LLM çevirmenleri her satır için bir karakter bütçesi alır, böylece
 çeviri sonradan sıkıştırılmaz, en baştan süreye sığacak şekilde yazılır. Konuşma da yalnızca
@@ -92,6 +99,10 @@ Bir veya birkaç video eklersiniz, dilleri ve motorları seçip başlatırsını
 sayfasında yedi adım ve günlük görünür. Bittiğinde satırlar videonun yanında durur, kendine
 ayrılan süreden uzun olanlar işaretlenir. Bir satırı değiştirin, Ctrl+S ile kaydedin ve yeniden
 seslendirin: yalnızca değiştirdiğiniz satırlar baştan sentezlenir.
+
+| Yeni dublaj | Sesler | Motorlar |
+|:---:|:---:|:---:|
+| <img src="docs/assets/studio-tr.webp" width="280" alt="Studio sayfası: diller, çevirmenler ve bir dublajın geçtiği yedi adım"> | <img src="docs/assets/voices-tr.webp" width="280" alt="Sesler sayfası: bir dilin Edge sesleri, her birinin yanında dinleme düğmesi"> | <img src="docs/assets/engines-tr.webp" width="280" alt="Motorlar sayfası: Chatterbox ve Demucs kurulu, VoxCPM2 kurulmaya hazır, her biri lisansıyla"> |
 
 Bilmeye değer birkaç şey:
 

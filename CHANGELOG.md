@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The README looks like the website.** voxa.servoogle.com has a new design, and the README in
+  English, Azerbaijani and Turkish now opens with the same banner. The drift measurement is a
+  picture, the four rules that place a line are a table, and the New dub, Voices and Engines
+  pages sit side by side. Each picture is in its README's language.
+
 ## [2.1.2] - 2026-11-24
 
 ### Fixed
