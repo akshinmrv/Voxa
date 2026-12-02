@@ -17,7 +17,7 @@ const out = join(web, "out");
 const target = join(web, "..", "voxa_ui", "static");
 
 const SKIP_DIRS = new Set(["demo", "screens", "tts-samples"]);
-const SKIP_FILE = /^(BingSiteAuth\.xml|google[0-9a-f]+\.html|install\.(sh|ps1))$/;
+const SKIP_FILE = /^(BingSiteAuth\.xml|google[0-9a-f]+\.html|yandex_[0-9a-f]+\.html|install\.(sh|ps1))$/;
 const LOCALES = new Set(["en", "az", "tr"]);
 
 /** The site's own pages under a locale: its landing page (and that page's payloads), the
