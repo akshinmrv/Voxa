@@ -39,7 +39,7 @@ class EngineError(RuntimeError):
 class Engine:
     id: str
     label: str
-    kind: str                       # what it does in the pipeline: "tts" or "separation"
+    kind: str                       # what it does in the pipeline: "tts", "separation" or "asr"
     description: str
     licence: str                    # the model weights' licence, as the model card gives it
     # What that licence allows commercially, in the terms of voxa.PIPER_LICENCE_USE:
@@ -96,6 +96,28 @@ ENGINES: Dict[str, Engine] = {
         notice="Its author says the weights' licence isn't clear: part of their training "
                "data (MUSDB) was released for research only. Check that before using it "
                "commercially.",
+    ),
+    "gigaam": Engine(
+        id="gigaam",
+        label="GigaAM Multilingual",
+        kind="asr",
+        description="Transcribes speech in 21 languages; in Azerbaijani, Kazakh, Uzbek and "
+                    "others far more accurately than Whisper, and quicker on a CPU.",
+        licence="MIT",
+        commercial="yes",
+        languages=("az", "ba", "be", "de", "en", "es", "fr", "hy", "it", "ka", "kk", "ky",
+                   "nl", "pl", "pt", "ro", "ru", "tg", "tk", "tt", "uz"),
+        cloning=False,
+        python="3.11",
+        # Not on PyPI: the source at a fixed commit, as an archive, so no git is needed.
+        packages=("gigaam[torch] @ https://github.com/salute-developers/GigaAM/archive/"
+                  "323ca6982c2238f9a7dd728e769dce09e1bcb908.zip",),
+        worker="gigaam_worker.py",
+        download_gb=2.0,
+        homepage="https://github.com/salute-developers/GigaAM",
+        notice="Its first run downloads the 1.6 GB model from Sber's servers, which can be "
+               "slow outside Russia (20 minutes on one connection). A video in a language it "
+               "doesn't know, Turkish or Arabic among them, is transcribed by Whisper.",
     ),
     "voxcpm": Engine(
         id="voxcpm",

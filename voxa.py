@@ -1225,6 +1225,9 @@ def _stage_own_params(stage: str, args) -> Dict:
     if stage == "transcription":
         params = {"whisper_model": args.whisper_model,
                   "whisper_backend": args.whisper_backend}
+        # Only when given, so a run without it keeps its exact previous signature.
+        if getattr(args, "source_lang", None):
+            params["source_lang"] = args.source_lang
         # Provided subtitles stand in for Whisper; their content must invalidate the cache.
         srt = getattr(args, "subtitles", None)
         if srt:
@@ -1399,6 +1402,7 @@ def plan_blockers(args) -> List[str]:
         problems.extend(_engine_problems(args.tts, getattr(args, "target_lang", "")))
     if getattr(args, "separate", False):
         problems.extend(_separation_problems())
+    problems.extend(_transcriber_problems(args))
     if any(_looks_like_url(v) for v in getattr(args, "videos", [])) and not _ytdlp_available():
         problems.append(_YTDLP_HINT)
     for video in getattr(args, "videos", []):
@@ -1439,6 +1443,9 @@ def build_run_plan(video_name: str, args, *, work_dir: Path, output_file: Path,
 
     if getattr(args, "subtitles", None):
         lines.append(row("transcribe", f"skipped — using {args.subtitles}"))
+    elif args.whisper_backend == "gigaam":
+        lines.append(row("transcribe", f"gigaam (whisper {args.whisper_model} for a language "
+                                       f"it doesn't know)"))
     else:
         lines.append(row("transcribe", f"whisper {args.whisper_model} "
                                        f"({args.whisper_backend} backend)"))
@@ -4116,10 +4123,11 @@ def transcribe_on(device: str, transcribe: Callable[[str], Tuple[List[Dict], str
 
 
 def transcribe_audio(audio_path: str, model_name: str, backend: str,
-                     device: str) -> Tuple[List[Dict], str]:
+                     device: str, language: Optional[str] = None) -> Tuple[List[Dict], str]:
     """Transcribe audio and return (segments, detected_language). `segments` is a list
     of dicts each having at least 'start', 'end', 'text' — normalized across backends.
-    backend: 'openai' (openai-whisper, default) or 'faster' (faster-whisper)."""
+    backend: 'openai' (openai-whisper, default) or 'faster' (faster-whisper). `language`
+    (--source-lang) skips Whisper's guess, which can mistake one language for a near one."""
     if backend == "faster":
         try:
             from faster_whisper import WhisperModel
@@ -4133,7 +4141,8 @@ def transcribe_audio(audio_path: str, model_name: str, backend: str,
         model = WhisperModel(fw_model, device=device, compute_type=compute_type)
         # vad_filter drops non-speech regions (music/silence intros) at the source;
         # word_timestamps give an accurate speech onset per segment (see _refine_bounds).
-        seg_iter, info = model.transcribe(audio_path, vad_filter=True, word_timestamps=True)
+        seg_iter, info = model.transcribe(audio_path, vad_filter=True, word_timestamps=True,
+                                          language=language)
         segments = []
         for s in seg_iter:
             words = [(w.start, w.end) for w in (getattr(s, "words", None) or [])]
@@ -4146,12 +4155,153 @@ def transcribe_audio(audio_path: str, model_name: str, backend: str,
     with _allow_unsafe_torch_load():
         model = _load_whisper(model_name, device)
     result = model.transcribe(audio_path, fp16=(device == "cuda"), verbose=False,
-                              word_timestamps=True)
+                              word_timestamps=True, language=language)
     for seg in result["segments"]:
         words = [(w["start"], w["end"]) for w in (seg.get("words") or [])]
         seg["start"], seg["end"] = _refine_bounds(seg["start"], seg["end"], words)
     # openai-whisper segments already carry no_speech_prob for downstream filtering.
     return result["segments"], result.get("language", "unknown")
+
+
+# ── GigaAM, in its own environment ───────────────────────
+# GigaAM-Multilingual-v2 (Sber, MIT) knows 21 languages, and where it does it is far more
+# accurate than Whisper: on 150 FLEURS Azerbaijani test sentences it got 6.7% of the words
+# wrong where Whisper large-v3 got 21.1% and base 76.4%, and it ran 8 times as fast as
+# large-v3 on a laptop CPU. A language it doesn't know is left to Whisper.
+
+_WORD_ENDS_SENTENCE = re.compile(r"[.!?…]+[\"'»”)\]]*$")
+_WORD_ENDS_CLAUSE = re.compile(r"[,;:]+[\"'»”)\]]*$")
+SPLIT_PAUSE_S = 0.5
+
+
+def split_at_sentences(segments: List[Dict], max_duration: float = 10.0) -> List[Dict]:
+    """GigaAM's pieces, up to 30 s of speech each, as the shorter segments Whisper gives:
+    each ends where a sentence does or the speaker pauses, or at a comma once it has run
+    for max_duration, so merge_segments_into_sentences can make lines of them. A piece
+    without word timings is kept whole. Pure."""
+    out: List[Dict] = []
+    for seg in segments:
+        words = [w for w in (seg.get("words") or []) if str(w[0]).strip()]
+        if not words:
+            if seg.get("text", "").strip():
+                out.append({"start": seg["start"], "end": seg["end"],
+                            "text": seg["text"].strip(), "no_speech_prob": 0.0})
+            continue
+        piece: List = []
+        for i, word in enumerate(words):
+            piece.append(word)
+            text, start, end = str(word[0]).strip(), piece[0][1], word[2]
+            gap = words[i + 1][1] - end if i + 1 < len(words) else 0.0
+            if (i + 1 == len(words) or _WORD_ENDS_SENTENCE.search(text) or gap > SPLIT_PAUSE_S
+                    or (end - start >= max_duration and _WORD_ENDS_CLAUSE.search(text))):
+                out.append({"start": float(start), "end": float(end),
+                            "text": " ".join(str(w[0]).strip() for w in piece),
+                            "no_speech_prob": 0.0})
+                piece = []
+    return out
+
+
+def whisper_language(audio_path: str, model_name: str, device: str,
+                     windows: int = 3) -> Dict[str, float]:
+    """How likely Whisper thinks each language is, over up to `windows` 30-second stretches
+    spread across the audio: one stretch, all Whisper's own guess uses, can be a music
+    intro."""
+    with _allow_unsafe_torch_load():
+        model = _load_whisper(model_name, device)
+    audio = whisper.load_audio(audio_path)
+    step = whisper.audio.N_SAMPLES
+    starts = list(range(0, max(len(audio) - step, 0) + 1, step)) or [0]
+    if len(starts) > windows:
+        starts = [starts[round(i * (len(starts) - 1) / (windows - 1))] for i in range(windows)]
+    total: Dict[str, float] = {}
+    for start in starts:
+        clip = whisper.pad_or_trim(audio[start:start + step])
+        mel = whisper.log_mel_spectrogram(clip, n_mels=model.dims.n_mels).to(model.device)
+        _, probs = model.detect_language(mel)
+        for code, p in probs.items():
+            total[code] = total.get(code, 0.0) + p / len(starts)
+    return total
+
+
+# Languages Whisper hears another as, measured: its base model put Azerbaijani FLEURS speech
+# at tr 0.54, az 0.43 once Voxa had reduced its noise, and Turkish speech at az 0.00 with
+# every model from tiny to turbo. So Turkish with a real chance of Azerbaijani is Azerbaijani.
+WHISPER_MISHEARS = {"tr": "az"}
+MISHEARD_ABOVE = 0.2
+
+
+def choose_language(probs: Dict[str, float], known: Sequence[str]) -> str:
+    """The language to transcribe in, from what Whisper heard: the likeliest, unless that is
+    one Whisper mistakes a language GigaAM knows for, and that language is likely too. Pure."""
+    heard = max(probs, key=probs.get)
+    meant = WHISPER_MISHEARS.get(heard)
+    if heard not in known and meant in known and probs.get(meant, 0.0) >= MISHEARD_ABOVE:
+        return meant
+    return heard
+
+
+def _transcriber_problems(args) -> List[str]:
+    """Why the transcriber asked for can't run here, if it can't. Pure but for the check."""
+    if getattr(args, "whisper_backend", None) != "gigaam" or getattr(args, "subtitles", None):
+        return []
+    import voxa_engines
+    if voxa_engines.is_installed("gigaam"):
+        return []
+    return ["--whisper-backend gigaam needs GigaAM, which isn't installed — install it once "
+            "with: voxa engines install gigaam"]
+
+
+def transcribe_gigaam(audio_path: str, args, work_dir: Path, device: str,
+                      logger, listen_path: Optional[str] = None) -> Tuple[List[Dict], str]:
+    """Transcribe with GigaAM, in its own environment, when the video's language is one it
+    knows: --source-lang, or else what Whisper hears in `listen_path` (the audio before its
+    noise was reduced, which made Whisper's base model hear Azerbaijani as Turkish more
+    often). Otherwise with Whisper, as without it."""
+    import voxa_engines
+    known = voxa_engines.get("gigaam").languages
+    language = (getattr(args, "source_lang", None) or "").lower() or None
+    guessed = language is None
+    if guessed:
+        logger.info(f"🌍 Listening for the language with Whisper ({args.whisper_model}), "
+                    f"to choose between GigaAM and Whisper...")
+        probs = whisper_language(listen_path or audio_path, args.whisper_model, device)
+        language = choose_language(probs, known)
+        likeliest = sorted(probs, key=probs.get, reverse=True)[:2]
+        logger.info("🌍 Whisper hears " + ", ".join(f"'{c}' {probs[c]:.0%}" for c in likeliest)
+                    + (f": '{language}', which Whisper can take for '{likeliest[0]}'"
+                       if language != likeliest[0] else ""))
+    if language not in known:
+        logger.warning(f"⚠️  GigaAM doesn't know '{language}'; transcribing with Whisper "
+                       f"({args.whisper_model}) instead"
+                       + (". If the video is in another language, say which with "
+                          "--source-lang" if guessed else ""))
+        return transcribe_audio(audio_path, args.whisper_model, "openai", device, language)
+
+    bar = None
+
+    def downloading(done: float) -> None:
+        nonlocal bar
+        if bar is None:
+            logger.info("⬇️  Downloading the GigaAM model (once, about 1.6 GB)...")
+            bar = tqdm(total=100, desc="GigaAM model", unit="%")
+        bar.update(round(done * 100) - bar.n)
+
+    worker = voxa_engines.Worker("gigaam", log_path=work_dir / "gigaam_worker.log")
+    try:
+        try:
+            info = worker.start(on_progress=downloading,
+                                **({"device": d} if (d := engine_device(args, False)) else {}))
+        finally:
+            if bar is not None:
+                bar.close()
+        logger.info(f"🎧 GigaAM on {info['device']}, in '{language}'")
+        raw_path = work_dir / "gigaam_segments.json"
+        worker.request(cmd="transcribe", input=str(audio_path), language=language,
+                       output=str(raw_path))
+        raw = json.loads(raw_path.read_text("utf-8"))
+    finally:
+        worker.close()
+    return split_at_sentences(raw, args.max_sentence_duration), language
 
 
 def _refine_bounds(seg_start: float, seg_end: float, words) -> Tuple[float, float]:
@@ -5224,15 +5374,23 @@ async def process_video(video_path: str, args, logger: Logger):
             json.dump(segments, f, ensure_ascii=False, indent=2)
         state.mark_completed('transcription', transcription_sig)
     else:
-        logger.info(f"[3/7] ({_elapsed()}) Transcribing with Whisper ({args.whisper_model}, "
-                    f"backend: {args.whisper_backend})...")
+        logger.info(f"[3/7] ({_elapsed()}) Transcribing with "
+                    + ("GigaAM..." if args.whisper_backend == "gigaam" else
+                       f"Whisper ({args.whisper_model}, backend: {args.whisper_backend})..."))
         device = pick_device(getattr(args, "device", "auto"))
         logger.info(f"⚙️  Using device: {device.upper()}"
                     + (" (experimental)" if device == "mps" else ""))
         try:
-            segments, detected_lang = transcribe_on(
-                device, lambda d: transcribe_audio(
-                    str(audio_clean), args.whisper_model, args.whisper_backend, d), logger)
+            if args.whisper_backend == "gigaam":
+                segments, detected_lang = transcribe_on(
+                    device, lambda d: transcribe_gigaam(
+                        str(audio_clean), args, work_dir, d, logger,
+                        listen_path=str(audio_clean if separate else audio_wav)), logger)
+            else:
+                segments, detected_lang = transcribe_on(
+                    device, lambda d: transcribe_audio(
+                        str(audio_clean), args.whisper_model, args.whisper_backend, d,
+                        getattr(args, "source_lang", None)), logger)
             logger.info(f"🌍 Detected language: {detected_lang}")
             with open(transcript_json, 'w', encoding='utf-8') as f:
                 json.dump(segments, f, ensure_ascii=False, indent=2)
@@ -5685,9 +5843,17 @@ Examples:
     parser.add_argument("--whisper_model", default="turbo",
                         choices=["tiny", "base", "small", "medium", "large", "turbo"],
                         help="Whisper model size (default: turbo)")
-    parser.add_argument("--whisper-backend", choices=["openai", "faster"], default="openai",
-                        help="Transcription engine: openai (openai-whisper, default) or "
-                             "faster (faster-whisper — 2-4x faster; pip install 'voxa[faster]')")
+    parser.add_argument("--whisper-backend", choices=["openai", "faster", "gigaam"],
+                        default="openai",
+                        help="Transcription engine: openai (openai-whisper, default), "
+                             "faster (faster-whisper — 2-4x faster; pip install 'voxa[faster]') "
+                             "or gigaam (GigaAM, far more accurate in the 21 languages it "
+                             "knows, Azerbaijani among them; Whisper transcribes the rest; "
+                             "voxa engines install gigaam)")
+    parser.add_argument("--source-lang", type=str.lower, default=None, metavar="CODE",
+                        help="The video's language (az, en, ...), so it isn't guessed: Whisper "
+                             "can take one language for a near one, as Azerbaijani for "
+                             "Turkish (default: guessed)")
     parser.add_argument("--no-speech-threshold", type=float, default=0.6,
                         help="Drop transcription segments whose no_speech_prob exceeds this "
                              "(0-1) — removes music/intro that Whisper transcribed as phantom "
@@ -5943,6 +6109,9 @@ Examples:
             return 1
     if args.separate and not args.dry_run and _separation_problems():
         print("❌ " + _separation_problems()[0])
+        return 1
+    if not args.dry_run and _transcriber_problems(args):
+        print("❌ " + _transcriber_problems(args)[0])
         return 1
 
     # Preflight: fail before creating a workspace or loading a model, so a typo in a
@@ -6688,7 +6857,8 @@ def engines_cli(argv: Sequence[str]) -> int:
             if engine.notice:
                 print(f"ℹ️  {engine.notice}")
             voxa_engines.install(engine.id)
-            use = f"--tts {engine.id}" if engine.kind == "tts" else "--separate"
+            use = {"tts": f"--tts {engine.id}", "asr": f"--whisper-backend {engine.id}",
+                   }.get(engine.kind, "--separate")
             print(f"✅ Ready: voxa video.mp4 {use} --target_lang tr")
             return 0
         if args.action == "remove":

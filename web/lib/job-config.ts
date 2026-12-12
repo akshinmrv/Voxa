@@ -40,6 +40,8 @@ export function effectiveConfig(
       options.ttsEngines.find((e) => e.available !== false)?.id ??
       "edge",
     whisperModel: choice.whisperModel ?? "base",
+    transcriber: options.gigaamAvailable && choice.transcriber === "gigaam" ? "gigaam" : "whisper",
+    sourceLang: choice.sourceLang ?? null,
     edgeVoice: null,
     edgeVoices: choice.edgeVoices ?? {},
     voiceSample: choice.voiceSample,
@@ -83,6 +85,8 @@ export function choiceFromJob(config: JobConfig): ConfigChoice {
     translator: config.translator,
     tts: config.tts,
     whisperModel: config.whisperModel,
+    transcriber: config.transcriber,
+    sourceLang: config.sourceLang,
     edgeVoices: config.edgeVoice ? { [config.targetLang]: config.edgeVoice } : {},
     voiceSample: config.voiceSample,
     openaiTtsModel: config.openaiTtsModel,

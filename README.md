@@ -145,7 +145,7 @@ configuration and costs.
 
 | Stage | Default | Other options |
 |---|---|---|
-| Transcription | Whisper | faster-whisper, 2 to 4 times quicker |
+| Transcription | Whisper | faster-whisper, 2 to 4 times quicker; GigaAM, which got 6.7% of Azerbaijani words wrong where Whisper large-v3 got 21%, in 21 languages |
 | Translation | Google | OpenAI, Anthropic, OpenRouter, Ollama (local) |
 | Speech | Microsoft Edge voices | OpenAI, Piper (offline), any server with OpenAI's speech API |
 | Voice cloning | | Chatterbox, VoxCPM2, XTTS |
@@ -222,7 +222,8 @@ adapter and one line in a registry; the timeline and placement are already taken
 ## Credits
 
 Voxa is built on other people's work: [Whisper](https://github.com/openai/whisper) and
-[faster-whisper](https://github.com/SYSTRAN/faster-whisper) for transcription;
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper) and
+[GigaAM](https://github.com/salute-developers/GigaAM) for transcription;
 [edge-tts](https://github.com/rany2/edge-tts), [Piper](https://github.com/OHF-Voice/piper1-gpl),
 [coqui-tts](https://github.com/idiap/coqui-ai-TTS), [Chatterbox](https://github.com/resemble-ai/chatterbox)
 and [VoxCPM](https://github.com/OpenBMB/VoxCPM) for speech; [Demucs](https://github.com/adefossez/demucs)

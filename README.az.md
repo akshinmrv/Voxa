@@ -146,7 +146,7 @@ yoxlaması, konfiqurasiya və xərclər.
 
 | Mərhələ | Standart | Digər seçimlər |
 |---|---|---|
-| Transkripsiya | Whisper | faster-whisper, 2-4 dəfə sürətli |
+| Transkripsiya | Whisper | faster-whisper, 2-4 dəfə sürətli; GigaAM: 21 dildə, Azərbaycan dilində sözlərin 6,7%-də səhv edir (Whisper large-v3: 21%) |
 | Tərcümə | Google | OpenAI, Anthropic, OpenRouter, Ollama (yerli) |
 | Nitq | Microsoft Edge səsləri | OpenAI, Piper (oflayn), OpenAI-nin nitq API-si ilə işləyən istənilən server |
 | Səs klonlama | | Chatterbox, VoxCPM2, XTTS |
@@ -226,8 +226,9 @@ Bu sənədlər ingiliscədir.
 ## Təşəkkürlər
 
 Voxa başqalarının əməyi üzərində qurulub: transkripsiya üçün
-[Whisper](https://github.com/openai/whisper) və
-[faster-whisper](https://github.com/SYSTRAN/faster-whisper); nitq üçün
+[Whisper](https://github.com/openai/whisper),
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper) və
+[GigaAM](https://github.com/salute-developers/GigaAM); nitq üçün
 [edge-tts](https://github.com/rany2/edge-tts), [Piper](https://github.com/OHF-Voice/piper1-gpl),
 [coqui-tts](https://github.com/idiap/coqui-ai-TTS), [Chatterbox](https://github.com/resemble-ai/chatterbox)
 və [VoxCPM](https://github.com/OpenBMB/VoxCPM); səsi ayırmaq üçün

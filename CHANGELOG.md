@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **GigaAM transcribes the 21 languages it knows, Azerbaijani among them, far more accurately
+  than Whisper.** `voxa engines install gigaam` installs Sber's GigaAM-Multilingual-v2 (MIT) in
+  an environment of its own, and `--whisper-backend gigaam` transcribes with it. On 150
+  Azerbaijani test sentences from FLEURS it got 6.7% of the words wrong, where Whisper large-v3
+  got 21.1%, turbo 21.6% and base 76.4%, and on a laptop CPU it took 0.15 s per second of speech
+  where large-v3 took 1.2 s. Its punctuation and word timings make the lines, as Whisper's do. A
+  video in a language it doesn't know, Turkish or Arabic among them, is transcribed by Whisper.
+  In the Studio, More › Transcription offers it once it is installed under Engines, and More ›
+  Video language says which language the video is in.
+- **`--source-lang` says which language the video is in.** Whisper guesses it otherwise, and
+  its base model took Azerbaijani for Turkish in 40% of the test sentences. With GigaAM the
+  language decides which engine transcribes. Without it, Whisper's guess does: from three
+  stretches of the audio rather than the first 30 seconds alone, before its noise is reduced
+  (which made base hear a 91-second Azerbaijani clip as Turkish), and Turkish with at least a
+  20% chance of being Azerbaijani counts as Azerbaijani; Turkish speech gets 0% from every
+  Whisper model.
+
 ### Changed
 
 - **The README looks like the website.** voxa.servoogle.com has a new design, and the README in

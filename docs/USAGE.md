@@ -213,7 +213,7 @@ including third-party libraries.
 
 | Stage | Coverage |
 |---|---|
-| Transcription | Whisper's full set, detected automatically |
+| Transcription | Whisper's full set, detected automatically; GigaAM: 21 |
 | Translation | 74 languages get their full name in the LLM prompt; Google accepts more |
 | Edge | 100+ locales |
 | OpenAI TTS | Multilingual, strongest in widely spoken languages |
@@ -224,3 +224,13 @@ including third-party libraries.
 
 Whisper models: `tiny`, `base`, `small`, `medium`, `large`, `turbo` (`--whisper_model`).
 `--whisper-backend faster` runs the same models through CTranslate2, 2 to 4 times quicker.
+
+`--whisper-backend gigaam` transcribes with [GigaAM](https://github.com/salute-developers/GigaAM)
+(MIT), installed once with `voxa engines install gigaam`. It knows 21 languages: `az` `ba` `be`
+`de` `en` `es` `fr` `hy` `it` `ka` `kk` `ky` `nl` `pl` `pt` `ro` `ru` `tg` `tk` `tt` `uz`. In
+those it can be far more accurate than Whisper. On 150 Azerbaijani test sentences from FLEURS it
+got 6.7% of the words wrong; Whisper large-v3 got 21.1% and `base` 76.4%. On a laptop CPU it was
+8 times quicker than large-v3. A video in any other language is transcribed by Whisper. Whisper
+also listens first to tell which language it is, and its smaller models can take Azerbaijani for
+Turkish, so say the language when you know it: `--source-lang az`. `--source-lang` also stops
+Whisper guessing when it transcribes.

@@ -146,7 +146,7 @@ yapılandırma ve maliyetler.
 
 | Aşama | Varsayılan | Diğer seçenekler |
 |---|---|---|
-| Yazıya dökme | Whisper | faster-whisper, 2-4 kat hızlı |
+| Yazıya dökme | Whisper | faster-whisper, 2-4 kat hızlı; GigaAM: 21 dilde, Azerbaycancada kelimelerin %6,7'sinde yanılıyor (Whisper large-v3: %21) |
 | Çeviri | Google | OpenAI, Anthropic, OpenRouter, Ollama (yerel) |
 | Konuşma | Microsoft Edge sesleri | OpenAI, Piper (çevrimdışı), OpenAI'nin konuşma API'sini sunan her sunucu |
 | Ses klonlama | | Chatterbox, VoxCPM2, XTTS |
@@ -228,8 +228,9 @@ Bu belgeler İngilizcedir.
 ## Teşekkürler
 
 Voxa başkalarının emeği üzerine kurulu: yazıya dökme için
-[Whisper](https://github.com/openai/whisper) ve
-[faster-whisper](https://github.com/SYSTRAN/faster-whisper); konuşma için
+[Whisper](https://github.com/openai/whisper),
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper) ve
+[GigaAM](https://github.com/salute-developers/GigaAM); konuşma için
 [edge-tts](https://github.com/rany2/edge-tts), [Piper](https://github.com/OHF-Voice/piper1-gpl),
 [coqui-tts](https://github.com/idiap/coqui-ai-TTS), [Chatterbox](https://github.com/resemble-ai/chatterbox)
 ve [VoxCPM](https://github.com/OpenBMB/VoxCPM); sesi ayırmak için

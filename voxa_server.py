@@ -56,7 +56,7 @@ from fastapi.responses import (
     StreamingResponse,
 )
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # The registries come straight from the tool, so the UI always reflects what this
 # install actually supports.
@@ -155,6 +155,10 @@ def build_options() -> dict:
         "urlAvailable": voxa._has_module("yt_dlp"),
         # So the job form can offer keeping the background only once Demucs is installed.
         "separateAvailable": voxa_engines.is_installed("demucs"),
+        # So the job form can offer GigaAM's transcription once it is installed, and the
+        # languages it knows (the rest are transcribed by Whisper).
+        "gigaamAvailable": voxa_engines.is_installed("gigaam"),
+        "gigaamLanguages": list(voxa_engines.get("gigaam").languages),
         # So Settings can offer the GPUs this machine has: CUDA, or Apple's (MPS).
         "gpu": {"cuda": bool(voxa.torch is not None and voxa.torch.cuda.is_available()),
                 "mps": voxa.mps_usable()},
@@ -201,6 +205,10 @@ class JobConfigModel(BaseModel):
     translator: str
     tts: str
     whisperModel: str = "base"
+    # Who transcribes: Whisper, or GigaAM where it knows the language (voxa --whisper-backend).
+    transcriber: Literal["whisper", "gigaam"] = "whisper"
+    # The video's language (voxa --source-lang); None lets Whisper guess it.
+    sourceLang: Optional[str] = Field(None, pattern=r"^[a-z]{2,3}$")
     voiceSample: Optional[str] = None
     openaiTtsModel: Optional[str] = None
     openaiVoice: Optional[str] = None
@@ -656,6 +664,10 @@ async def _run_steps(job: Job) -> None:
             "--whisper_model", cfg.whisperModel,
             "--output-dir", str(job.work_dir),
         ]
+        if cfg.transcriber == "gigaam":
+            cmd += ["--whisper-backend", "gigaam"]
+        if cfg.sourceLang:
+            cmd += ["--source-lang", cfg.sourceLang]
         # Apply the operator's saved per-provider model (P1) and translation style (P2).
         current_settings = read_settings()
         cmd += provider_model_args(cfg.translator, current_settings)
@@ -1534,10 +1546,12 @@ async def upload(file: UploadFile = File(...)) -> dict:
 
 def _job_engines(cfg) -> List[str]:
     """The engines Voxa installs separately that a job runs with."""
+    # Subtitles are transcribed too, but have no speech, and nothing to separate it from.
+    heard = ["gigaam"] if getattr(cfg, "transcriber", "whisper") == "gigaam" else []
     if getattr(cfg, "subtitlesOnly", False):
-        return []                       # no speech, and nothing to separate it from
+        return heard
     engines = [cfg.tts] if cfg.tts in voxa_engines.ENGINES else []
-    return engines + (["demucs"] if getattr(cfg, "separate", False) else [])
+    return heard + engines + (["demucs"] if getattr(cfg, "separate", False) else [])
 
 
 def engine_problem(cfg: JobConfigModel) -> Optional[str]:

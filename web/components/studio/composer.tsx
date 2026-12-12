@@ -250,9 +250,17 @@ export function Composer() {
   };
   const description = (kind: "translators" | "engines", id: string, fallback: string) =>
     ts.has(`${kind}.${id}`) ? ts(`${kind}.${id}` as "translators.google") : fallback;
+  // The video's language: those the dub can be made into, and those GigaAM knows.
+  const sourceLangs = [
+    ...new Set([
+      ...options.languages.map((l) => l.code),
+      ...(options.gigaamLanguages ?? []),
+    ]),
+  ].sort((a, b) => langName(a).localeCompare(langName(b)));
   const totalSeconds = files.reduce((sum, f) => sum + (durations[fileKey(f)] ?? 0), 0);
   const moreSummary = [
-    ts("moreWhisper", { model: config.whisperModel }),
+    config.transcriber === "gigaam" ? "GigaAM" : ts("moreWhisper", { model: config.whisperModel }),
+    config.sourceLang ? langName(config.sourceLang) : null,
     config.diarize && !config.subtitlesOnly ? ts("moreSpeakers") : null,
     config.separate && !config.subtitlesOnly ? ts("moreBackground") : null,
     config.review ? ts("moreReview") : null,
@@ -570,7 +578,63 @@ export function Composer() {
               />
             </CollapsibleTrigger>
             <CollapsibleContent className="divide-y divide-border rounded-lg border border-border bg-surface-1 px-4">
-              <Row id="studio-whisper" label={tn("whisperModel")}>
+              <Row
+                id="studio-transcriber"
+                label={tn("transcriber")}
+                hint={
+                  config.transcriber === "gigaam"
+                    ? tn("transcriberGigaam")
+                    : options.gigaamAvailable
+                      ? undefined
+                      : tn("transcriberInstall")
+                }
+              >
+                <Select
+                  id="studio-transcriber"
+                  className="h-9 w-40"
+                  value={config.transcriber ?? "whisper"}
+                  onChange={(e) =>
+                    set({ transcriber: e.target.value as "whisper" | "gigaam" })
+                  }
+                >
+                  <option value="whisper">Whisper</option>
+                  <option value="gigaam" disabled={!options.gigaamAvailable}>
+                    GigaAM
+                  </option>
+                </Select>
+              </Row>
+
+              <Row
+                id="studio-source-lang"
+                label={tn("sourceLang")}
+                hint={
+                  config.transcriber === "gigaam" &&
+                  config.sourceLang &&
+                  !options.gigaamLanguages?.includes(config.sourceLang)
+                    ? tn("sourceLangWhisper")
+                    : tn("sourceLangHint")
+                }
+              >
+                <Select
+                  id="studio-source-lang"
+                  className="h-9 w-40"
+                  value={config.sourceLang ?? ""}
+                  onChange={(e) => set({ sourceLang: e.target.value || null })}
+                >
+                  <option value="">{tn("sourceLangAuto")}</option>
+                  {sourceLangs.map((code) => (
+                    <option key={code} value={code}>
+                      {langName(code)}
+                    </option>
+                  ))}
+                </Select>
+              </Row>
+
+              <Row
+                id="studio-whisper"
+                label={tn("whisperModel")}
+                hint={config.transcriber === "gigaam" ? tn("whisperWithGigaam") : undefined}
+              >
                 <Select
                   id="studio-whisper"
                   className="h-9 w-40"

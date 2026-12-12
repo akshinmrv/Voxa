@@ -69,6 +69,10 @@ export type VoxaOptions = {
   urlAvailable?: boolean;
   /** Whether Demucs is installed, so the form can offer keeping the music and effects. */
   separateAvailable?: boolean;
+  /** Whether GigaAM is installed, so the form can offer it to transcribe. */
+  gigaamAvailable?: boolean;
+  /** The languages GigaAM transcribes; Whisper transcribes the rest. */
+  gigaamLanguages?: string[];
   /** The GPUs this machine has that the local models could use. */
   gpu?: { cuda: boolean; mps: boolean };
 };
@@ -78,6 +82,10 @@ export type JobConfig = {
   translator: string;
   tts: string;
   whisperModel: string;
+  /** Who transcribes: Whisper, or GigaAM where it knows the language. */
+  transcriber?: "whisper" | "gigaam";
+  /** The video's language; null lets Whisper guess it. */
+  sourceLang?: string | null;
   voiceSample?: string;
   openaiTtsModel?: string;
   openaiVoice?: string;

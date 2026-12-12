@@ -195,6 +195,8 @@ def test_an_engine_that_isnt_installed_has_no_worker(home):
                               "out": "x.wav"}),
     ("demucs_worker.py", {"cmd": "separate", "input": "mix.wav", "background": "bg.wav"}),
     ("voxcpm_worker.py", {"cmd": "speak", "text": "Xin chào", "out": "x.wav"}),
+    ("gigaam_worker.py", {"cmd": "transcribe", "input": "speech.wav", "language": "az",
+                          "output": "t.json"}),
 ])
 def test_a_workers_protocol_without_its_engine(worker, first):
     # Before loading, nothing imports the engine, so the protocol itself can be checked here.

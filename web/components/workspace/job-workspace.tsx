@@ -413,8 +413,11 @@ export function JobWorkspace({ jobId }: { jobId: string }) {
                 </dd>
               </>
             )}
-            <dt className="text-muted-foreground">{tn("whisperModel")}</dt>
-            <dd>{config.whisperModel}</dd>
+            <dt className="text-muted-foreground">{tn("transcriber")}</dt>
+            <dd>
+              {config.transcriber === "gigaam" ? "GigaAM" : `Whisper ${config.whisperModel}`}
+              {config.sourceLang ? ` · ${config.sourceLang}` : ""}
+            </dd>
             {took && (
               <>
                 <dt className="text-muted-foreground">⏱</dt>
