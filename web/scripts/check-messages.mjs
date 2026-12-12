@@ -95,6 +95,7 @@ const SAME_EVERYWHERE = new Set([
   "Disk",
   "Performans",
   "terminal",
+  "Tatar",
 ]);
 // Texts meant to be the same in every language: a command to type.
 const SAME_KEYS = new Set(["App.localOnly.serve", "App.localOnly.install"]);
