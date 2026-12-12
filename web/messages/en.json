@@ -633,7 +633,10 @@
       "providers": {
         "desc": "Default engines used when a job doesn't override them.",
         "translator": "Default translator",
-        "tts": "Default speech engine"
+        "tts": "Default speech engine",
+        "transcriber": "Default transcription",
+        "transcriberHint": "GigaAM transcribes the 21 languages it knows, Azerbaijani among them, far more accurately than Whisper; Whisper transcribes the rest. A dub can still choose under More.",
+        "transcriberInstall": "To make GigaAM the default, install it under Engines first."
       },
       "keys": {
         "title": "API providers",

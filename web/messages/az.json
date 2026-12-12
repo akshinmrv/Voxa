@@ -633,7 +633,10 @@
       "providers": {
         "desc": "İş ayrıca dəyər göstərməyəndə istifadə olunan defolt mühərriklər.",
         "translator": "Defolt tərcüməçi",
-        "tts": "Defolt səs mühərriki"
+        "tts": "Defolt səs mühərriki",
+        "transcriber": "Defolt transkripsiya",
+        "transcriberHint": "GigaAM bildiyi 21 dili, o cümlədən Azərbaycan dilini Whisper-dən xeyli dəqiq yazır; qalan dilləri Whisper yazır. Hər dublyajda Əlavə bölməsində yenə seçmək olar.",
+        "transcriberInstall": "GigaAM-ı defolt etmək üçün əvvəlcə onu Mühərriklər bölməsində quraşdırın."
       },
       "keys": {
         "title": "API provayderləri",

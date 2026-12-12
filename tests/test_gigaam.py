@@ -377,3 +377,21 @@ def test_the_console_learns_whether_gigaam_is_there_and_what_it_knows(console, m
     assert options["gigaamAvailable"] is False and "az" in options["gigaamLanguages"]
     monkeypatch.setattr(ve, "is_installed", lambda engine_id: engine_id == "gigaam")
     assert console.srv.options()["gigaamAvailable"] is True
+
+
+def test_gigaam_can_be_the_default_transcriber(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    import voxa_server as srv
+    monkeypatch.setattr(srv, "SETTINGS_FILE", tmp_path / "settings.json")
+    srv.app.dependency_overrides[srv.require_local] = lambda: None
+    try:
+        client = TestClient(srv.app)
+        assert client.get("/api/settings").json()["defaultTranscriber"] == "whisper"
+        saved = client.put("/api/settings", json={"defaultTranscriber": "gigaam"}).json()
+        assert saved["defaultTranscriber"] == "gigaam" and saved["defaultTts"] == "edge"
+        assert client.get("/api/settings").json()["defaultTranscriber"] == "gigaam"
+        assert client.put("/api/settings",
+                          json={"defaultTranscriber": "vosk"}).status_code == 422
+    finally:
+        srv.app.dependency_overrides.pop(srv.require_local, None)

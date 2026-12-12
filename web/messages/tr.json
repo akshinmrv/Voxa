@@ -633,7 +633,10 @@
       "providers": {
         "desc": "Bir iş bunları geçersiz kılmadığında kullanılan varsayılan motorlar.",
         "translator": "Varsayılan çevirmen",
-        "tts": "Varsayılan konuşma motoru"
+        "tts": "Varsayılan konuşma motoru",
+        "transcriber": "Varsayılan transkripsiyon",
+        "transcriberHint": "GigaAM bildiği 21 dili, aralarında Azerbaycancayı, Whisper'dan çok daha doğru yazar; kalan dilleri Whisper yazar. Her dublajda Diğer bölümünden yine seçilebilir.",
+        "transcriberInstall": "GigaAM'ı varsayılan yapmak için önce Motorlar sayfasından kur."
       },
       "keys": {
         "title": "API sağlayıcıları",

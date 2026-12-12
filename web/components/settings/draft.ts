@@ -8,6 +8,7 @@ import type { SettingsPatch, VoxaSettings } from "@/lib/types";
 export type Values = {
   defaultTranslator: string;
   defaultTts: string;
+  defaultTranscriber: "whisper" | "gigaam";
   prompt: string;
   fallback: string;
   presets: string[];
@@ -32,6 +33,7 @@ export function savedValues(settings: VoxaSettings, providers: string[]): Values
   return {
     defaultTranslator: settings.defaultTranslator,
     defaultTts: settings.defaultTts,
+    defaultTranscriber: settings.defaultTranscriber ?? "whisper",
     prompt: settings.translation?.prompt ?? "",
     fallback: settings.translation?.fallback ?? "",
     presets: settings.speech?.presets ?? [],
@@ -77,6 +79,7 @@ export function toPatch(draft: Draft, saved: Values): SettingsPatch {
   const v = { ...saved, ...draft };
   if (changed.has("defaultTranslator")) patch.defaultTranslator = v.defaultTranslator;
   if (changed.has("defaultTts")) patch.defaultTts = v.defaultTts;
+  if (changed.has("defaultTranscriber")) patch.defaultTranscriber = v.defaultTranscriber;
   if (changed.has("prompt") || changed.has("fallback")) {
     patch.translation = {};
     if (changed.has("prompt")) patch.translation.prompt = v.prompt.trim() || null;

@@ -64,6 +64,12 @@ const FIELDS: { id: string; section: SectionId; label: string; hint?: string }[]
     hint: "advanced.checkUpdatesHint",
   },
   {
+    id: "defaultTranscriber",
+    section: "translation",
+    label: "providers.transcriber",
+    hint: "providers.transcriberHint",
+  },
+  {
     id: "defaultTranslator",
     section: "translation",
     label: "providers.translator",

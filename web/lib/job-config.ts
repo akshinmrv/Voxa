@@ -40,7 +40,11 @@ export function effectiveConfig(
       options.ttsEngines.find((e) => e.available !== false)?.id ??
       "edge",
     whisperModel: choice.whisperModel ?? "base",
-    transcriber: options.gigaamAvailable && choice.transcriber === "gigaam" ? "gigaam" : "whisper",
+    transcriber:
+      options.gigaamAvailable &&
+      (choice.transcriber ?? settings?.defaultTranscriber) === "gigaam"
+        ? "gigaam"
+        : "whisper",
     sourceLang: choice.sourceLang ?? null,
     edgeVoice: null,
     edgeVoices: choice.edgeVoices ?? {},

@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   where large-v3 took 1.2 s. Its punctuation and word timings make the lines, as Whisper's do. A
   video in a language it doesn't know, Turkish or Arabic among them, is transcribed by Whisper.
   In the Studio, More › Transcription offers it once it is installed under Engines, and More ›
-  Video language says which language the video is in.
+  Video language says which language the video is in. Settings › Translation › Default
+  transcription makes it every new dub's choice.
 - **`--source-lang` says which language the video is in.** Whisper guesses it otherwise, and
   its base model took Azerbaijani for Turkish in 40% of the test sentences. With GigaAM the
   language decides which engine transcribes. Without it, Whisper's guess does: from three

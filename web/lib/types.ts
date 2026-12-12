@@ -193,6 +193,8 @@ export type VoxaSettings = {
   version: number;
   defaultTranslator: string;
   defaultTts: string;
+  /** Who transcribes a new dub: Whisper, or GigaAM where it knows the language. */
+  defaultTranscriber?: "whisper" | "gigaam";
   providers: Record<string, ProviderSettings>;
   translation: { prompt: string | null; fallback: string | null };
   speech: { instructions: string | null; presets: string[] };
@@ -215,6 +217,7 @@ export type VoxaSettings = {
 export type SettingsPatch = {
   defaultTranslator?: string;
   defaultTts?: string;
+  defaultTranscriber?: "whisper" | "gigaam";
   providers?: Record<string, ProviderSettings>;
   translation?: { prompt?: string | null; fallback?: string | null };
   speech?: { instructions?: string | null; presets?: string[] };

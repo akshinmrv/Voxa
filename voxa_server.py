@@ -814,6 +814,8 @@ def default_settings() -> dict:
         "version": SETTINGS_VERSION,
         "defaultTranslator": "google",
         "defaultTts": "edge",
+        # Who transcribes a new dub: "whisper", or "gigaam" where it knows the language.
+        "defaultTranscriber": "whisper",
         # Per-LLM-provider default translation model (None = the engine's built-in default).
         "providers": {pid: {"model": None} for pid in voxa.LLM_PROVIDERS},
         "translation": {"prompt": None, "fallback": None},
@@ -1206,6 +1208,7 @@ def require_local(request: Request) -> None:
 class SettingsPatch(BaseModel):
     defaultTranslator: Optional[str] = None
     defaultTts: Optional[str] = None
+    defaultTranscriber: Optional[Literal["whisper", "gigaam"]] = None
     providers: Optional[dict] = None
     translation: Optional[dict] = None
     speech: Optional[dict] = None

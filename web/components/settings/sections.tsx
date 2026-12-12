@@ -106,6 +106,33 @@ export function TranslationSection({ values, set, options, keys }: SectionProps)
     <>
       <Group>
         <Row
+          id="defaultTranscriber"
+          htmlFor="defaultTranscriber"
+          label={t("providers.transcriber")}
+          hint={
+            options.gigaamAvailable
+              ? t("providers.transcriberHint")
+              : t("providers.transcriberInstall")
+          }
+        >
+          <Select
+            id="defaultTranscriber"
+            className={SELECT}
+            value={values.defaultTranscriber}
+            onChange={(e) =>
+              set({ defaultTranscriber: e.target.value as "whisper" | "gigaam" })
+            }
+          >
+            <option value="whisper">Whisper</option>
+            <option
+              value="gigaam"
+              disabled={!options.gigaamAvailable && values.defaultTranscriber !== "gigaam"}
+            >
+              GigaAM{options.gigaamAvailable ? "" : ` — ${t("speech.notInstalled")}`}
+            </option>
+          </Select>
+        </Row>
+        <Row
           id="defaultTranslator"
           htmlFor="defaultTranslator"
           label={t("providers.translator")}
