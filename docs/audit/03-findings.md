@@ -22,6 +22,7 @@ Hər tapıntıda: ciddilik, status, dəlil (fayl:sətir), təsir, tövsiyə olun
 | SEC-05 | 🟡 | Təsdiqlənib | Docker image root kimi işləyir |
 | PERF-02 | 🟡 | Təsdiqlənib | Hər iş modeli yenidən yükləyir, paralel iş defoltu 1 |
 | AI-04 | 🟡 | Təsdiqlənib | Terminologiya lüğəti (glossary) yoxdur |
+| AI-06 | 🟡 | Təsdiqlənib (canlı) | Keyfiyyət yoxlaması defolt `tiny` modeli ilə işləyir, az resurslu dillərdə yalançı xəbərdarlıq verir |
 | DOC-01 | 🟡 | Təsdiqlənib | ARCHITECTURE.md GigaAM-ı tanımır |
 | AI-05 | ⚪ | Təsdiqlənib | Defolt LLM modelləri köhnəlib və ya bahadır |
 | ARX-03 | ⚪ | Təsdiqlənib | Prosesə qlobal dəyişən vəziyyət |
@@ -411,6 +412,27 @@ reqressiyası ancaq e2e ssenarisinə düşəndə tutulur.
 > Düzəliş (2026-12-17): auditin ilk variantında axe yoxlamasının olmadığı yazılmışdı. Bu səhv idi və düzəldilib.
 
 **Səy:** M.
+
+---
+
+## 🟡 AI-06 · Keyfiyyət yoxlamasının modeli zəifdir
+
+**Status:** Təsdiqlənib (canlı, 2026-12-17)
+
+**Dəlil**
+- `voxa.py:5864` `--gate-model` defoltu `"tiny"`-dir. Konsol `Ayarlar → Qabaqcıl → qualityGate` açılanda yalnız
+  `--quality-gate` ötürür (`voxa_server.py:1291-1292`), yəni həmişə `tiny` işləyir.
+- Yeni demo klipdə (`docs/BENCHMARK.md`) eyni Azərbaycan dublyajı `base` yoxlama modeli ilə 4 sətirdən 2-ni
+  "səhv" işarələdi (WER 0.59). `large-v3` ilə 0 sətir işarələndi (WER 0.14), Whisper `turbo` isə mətni demək olar
+  ki, sözbəsöz yazdı. `tiny` `base`-dən də zəifdir.
+
+**Təsir.** Az resurslu dillərdə istifadəçi düzgün dublyaj üçün "yoxla" xəbərdarlığı alır və yoxlamaya inamını itirir.
+XTTS yolunda isə yalançı işarə lazımsız yenidən sintezə səbəb olur (`XTTS_REGEN_ATTEMPTS`).
+
+**Həll.** Yoxlama modelini hədəf dilə görə seçmək: yaxşı resurslu dillər üçün `base`, digərləri üçün `small`
+və ya daha böyük model. Ayarlarda göstərmək. Xəbərdarlıq mətnində hansı modelin yoxladığını yazmaq.
+
+**Səy:** S.
 
 ---
 

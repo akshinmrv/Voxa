@@ -23,9 +23,12 @@ Asılılığı olmayanlar: WP-02, WP-04, WP-05, WP-11, WP-12, WP-13, WP-14, WP-1
 **Addımlar**
 1. ✅ (2026-12-17) `web/public/demo/*` və `docs/assets/voxa_drift.gif` HEAD-dən və bütün tarixçədən silindi,
    `docs/BENCHMARK.md` istinadı çıxarıldı.
-2. Öz demo videosunu hazırlamaq: slayd/ekran yazısı + Edge və ya Piper səsi, lisenziyası aydın, 15–20 saniyə.
-3. Onu az/tr/fr dillərinə dublyaj etmək, sinxron müqayisə videosunu yenidən yaratmaq.
-4. `docs/BENCHMARK.md` rəqəmlərini yeni video üzərində yenidən ölçmək.
+2. ✅ (2026-12-17) Öz demo videosu: `scripts/make_demo.py` (öz mətn, kodla çəkilən slaydlar, Edge səsi), 20.6 s, 4 sətir.
+3. ✅ Orijinal səs və az/tr/fr dublyajları Gemini 3.8 Flash TTS (`Charon` səsi) ilə edildi. Dublyajlar Voxa-nın konveyerindən
+   `--openai-tts-base-url` və lokal adapter vasitəsilə keçdi, çünki Voxa-da hələ Gemini mühərriki yoxdur. Sürüşmə ≤4 ms. Sinxron müqayisə videosu yaradılmadı:
+   sayt hazırda heç bir demo videoya link vermir, lazım olanda ayrıca iş kimi görülə bilər.
+4. ✅ `docs/BENCHMARK.md` yeni klip üzərində `base` və `large-v3` yoxlama modelləri ilə yenidən ölçüldü.
+   Russian ölçülmədi: həmin gün Edge Russian səsləri üçün sorğuları səssiz qaytardı.
 
 **Qəbul meyarları**
 - `curl -I https://voxa.servoogle.com/demo/original.mp4` yeni faylın ölçüsünü qaytarır (və ya 404 verir).

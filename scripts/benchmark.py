@@ -14,6 +14,10 @@ Usage::
     python scripts/benchmark.py --video clip.mp4 --langs tr az fr --engines edge
     python scripts/benchmark.py --video clip.mp4 --langs az --engines edge openai   # needs a key
 
+With ``--translations DIR`` each language is voiced from ``DIR/translation_<lang>.json`` (as
+``voxa --translation`` reads it) instead of being translated, so a run needs no translation
+service and measures the speech alone; scripts/make_demo.py writes such files for its clip.
+
 Requires ``faster-whisper`` (the gate ASR) and whatever the chosen engines need. The default
 engine, ``edge``, and the default translator, ``google``, need no API key.
 """
@@ -36,7 +40,8 @@ REPORT_RE = re.compile(
 
 
 def run_one(video: Path, lang: str, engine: str, work_dir: Path, *,
-            whisper_model: str, gate_model: str, translator: str) -> dict:
+            whisper_model: str, gate_model: str, translator: str,
+            translation: Path | None = None) -> dict:
     """Dub `video` into `lang` with `engine` and return the gate's numbers."""
     cmd = [
         sys.executable, str(Path(__file__).resolve().parent.parent / "voxa.py"),
@@ -48,6 +53,8 @@ def run_one(video: Path, lang: str, engine: str, work_dir: Path, *,
         "--quality-gate",
         "--gate-model", gate_model,
     ]
+    if translation is not None:
+        cmd += ["--translation", str(translation)]
     started = time.perf_counter()
     # voxa logs to stderr, so fold it into stdout and read one stream. Forcing UTF-8 in the
     # child keeps its emoji log lines readable on a legacy console codepage.
@@ -106,6 +113,8 @@ def main() -> int:
     ap.add_argument("--whisper-model", default="base", help="transcription model")
     ap.add_argument("--gate-model", default="base",
                     help="gate ASR model — use base or larger for low-resource languages")
+    ap.add_argument("--translations", default=None, metavar="DIR",
+                    help="voice DIR/translation_<lang>.json instead of translating")
     ap.add_argument("--work-dir", default="benchmark_work",
                     help="scratch directory (reused, so the clip is transcribed once)")
     ap.add_argument("--out", default=None, help="write the markdown table here")
@@ -121,6 +130,13 @@ def main() -> int:
     if not (work_dir / video.name).exists():
         shutil.copy2(video, work_dir / video.name)
 
+    given = Path(args.translations).resolve() if args.translations else None
+    if given is not None:
+        missing = [lang for lang in args.langs if not (given / f"translation_{lang}.json").exists()]
+        if missing:
+            print(f"No translation in {given} for: {', '.join(missing)}")
+            return 1
+
     rows = []
     total = len(args.langs) * len(args.engines)
     for i, lang in enumerate(args.langs):
@@ -129,7 +145,8 @@ def main() -> int:
             print(f"[{n}/{total}] {lang} · {engine} …", flush=True)
             row = run_one(video, lang, engine, work_dir,
                           whisper_model=args.whisper_model, gate_model=args.gate_model,
-                          translator=args.translator)
+                          translator=args.translator,
+                          translation=given / f"translation_{lang}.json" if given else None)
             rows.append(row)
             status = (f"WER {row['wer']}" if row["wer"] is not None
                       else row.get("error", "no gate report"))
@@ -145,7 +162,8 @@ def main() -> int:
 
     table = to_markdown(rows, {
         "video": video.name, "duration": duration, "whisper_model": args.whisper_model,
-        "gate_model": args.gate_model, "translator": args.translator,
+        "gate_model": args.gate_model,
+        "translator": "given (--translations)" if given else args.translator,
         "date": time.strftime("%Y-%m-%d"),
     })
     print("\n" + table)

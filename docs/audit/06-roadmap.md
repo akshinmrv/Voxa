@@ -9,7 +9,7 @@ Prioritet dörd ölçüyə görə qoyulub: **təsir** (neçə istifadəçiyə, n
 |---|---|---|---|
 | WP-01 Üçüncü tərəfin demo videosunu çıxarmaq, öz demo ilə əvəz etmək, BENCHMARK-ı yeniləmək | LEG-01 | S + M | Fayl saytda açıq idi; hər gün risk davam edirdi |
 
-**Vəziyyət (2026-12-17):** silmə və tarixçənin təmizlənməsi edildi. Öz demo videosu və yeni benchmark qalır.
+**Vəziyyət (2026-12-17):** silmə, tarixçənin təmizlənməsi, öz demo videosu (`scripts/make_demo.py`) və yeni benchmark edildi.
 
 **Bizim nəzarətimizdən kənar qalıq risklər:**
 - GitHub köhnə commit-ləri SHA ilə hələ göstərə bilər (keş, bağlanmış PR-ların `refs/pull/*` ref-ləri).
@@ -23,7 +23,7 @@ Məqsəd: defolt yol "ilk dəfədən yaxşı nəticə" versin.
 
 | İş | Tapıntı | Səy | Asılılıq |
 |---|---|---|---|
-| WP-02 Defoltların vahid mənbəyi, konsolda Whisper cihaza görə, ayarlarda Whisper modeli | AI-01, UX-02 | S–M | — |
+| WP-02 Defoltların vahid mənbəyi, konsolda Whisper cihaza görə, ayarlarda Whisper modeli, dilə görə yoxlama modeli | AI-01, AI-06, UX-02 | S–M | — |
 | WP-03 Google: mənbə dil, backoff, blok tərcümə; Ollama ilə qısaltma | AI-02, AI-03 | M | — |
 | WP-04 Disk: köçürmə, upload limiti, boş yer yoxlaması, `voxa clean`, Yaddaş ayarları | OPS-01 | M | — |
 | WP-05 Sənəd düzəlişləri: `requirements.txt`, ARCHITECTURE, CI-da sənəd yoxlaması | DX-01, DOC-01 | S | — |

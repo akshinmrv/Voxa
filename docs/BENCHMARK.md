@@ -11,61 +11,80 @@ mangles it into something an ASR model — and a listener — cannot recover.
 
 ## Reproducing it
 
+The clip is Voxa's own demo: a script, slides drawn in code and a synthetic narrator, made by
+`scripts/make_demo.py` (it is also at `web/public/demo/original.mp4`). The script writes a
+hand-made translation per language on the clip's own timings, and `--translations` voices
+those instead of translating, so the run needs no translation service and measures the
+speech alone:
+
 ```bash
-pip install faster-whisper                       # the gate ASR
+pip install faster-whisper edge-tts                 # the gate ASR and the narrator
+python scripts/make_demo.py --out demo_build --narrator edge
 python scripts/benchmark.py \
-    --video talk.mp4 \
-    --langs tr az fr ru es de \
-    --engines edge \
-    --whisper-model base --gate-model base
+    --video demo_build/original.mp4 --translations demo_build \
+    --langs tr az fr ru es de --engines edge \
+    --whisper-model small --gate-model large-v3
 ```
 
-No API key is required for the defaults (`google` translation, `edge` speech). The runs share
-one working directory, so the clip is transcribed once and only translation and synthesis are
+Leave out `--translations` to translate with `--translator` (default `google`) instead. The
+runs share one working directory, so the clip is transcribed once and only the synthesis is
 repeated per language.
 
 ## Results
 
-**Source:** a 14.7 s English clip, 2 subtitle segments. The clip is no longer part of the
-repository; run the command above on a clip of your own to compare.
-**Transcription:** `base` · **Gate ASR:** `base` · **Translator:** `google` · **Date:** 2026-07-18
+**Source:** `original.mp4` from `scripts/make_demo.py --narrator edge`, 20.6 s of English, 4 lines.
+**Transcription:** `small` · **Translation:** hand-made (`--translations`) · **Engine:** `edge` ·
+**Date:** 2026-12-17
 
-| Language | Engine | Segments | Flagged | avg WER |
+| Language | Gate `base`: flagged | Gate `base`: avg WER | Gate `large-v3`: flagged | Gate `large-v3`: avg WER |
 |---|---|---|---|---|
-| 🇫🇷 French (`fr`) | edge | 2 | 0 | **0.04** |
-| 🇷🇺 Russian (`ru`) | edge | 2 | 0 | **0.08** |
-| 🇩🇪 German (`de`) | edge | 2 | 0 | **0.09** |
-| 🇪🇸 Spanish (`es`) | edge | 2 | 0 | **0.11** |
-| 🇹🇷 Turkish (`tr`) | edge | 2 | 0 | **0.32** |
-| 🇦🇿 Azerbaijani (`az`) | edge | 2 | **1** | **0.82** |
+| 🇫🇷 French (`fr`) | 0 / 4 | 0.01 | 0 / 4 | **0.00** |
+| 🇹🇷 Turkish (`tr`) | 0 / 4 | 0.18 | 0 / 4 | **0.05** |
+| 🇩🇪 German (`de`) | 0 / 4 | 0.15 | 0 / 4 | **0.07** |
+| 🇪🇸 Spanish (`es`) | 0 / 4 | 0.08 | 0 / 4 | **0.08** |
+| 🇦🇿 Azerbaijani (`az`) | **2 / 4** | **0.59** | 0 / 4 | **0.14** |
+| 🇷🇺 Russian (`ru`) | — | — | — | — |
+
+Russian isn't measured: on the day of the run Edge answered most requests for its Russian
+voices with no audio, and then all of them, even for lines it had voiced minutes earlier.
+Voxa did what it should, it kept the lines that worked and refused to make a dub with silent
+gaps, but there was no complete Russian dub to score.
 
 ### What this shows
 
-The well-resourced European languages come back nearly intact (0.04–0.11). Turkish is
-noticeably worse. Azerbaijani is the outlier by a wide margin, and the gate flagged half of
-its segments — the same property the pipeline is designed to surface rather than hide.
+**The gate model matters as much as the voice.** With a `base` gate the Azerbaijani dub looks
+broken, two of four lines flagged and a WER of 0.59. The same audio scored by `large-v3` is
+at 0.14 with nothing flagged, and Whisper `turbo` writes it down almost word for word (the
+differences are spellings such as *mətin* for *mətn*). The voice was fine; the small model
+couldn't hear the language. `base` is a sound gate for well-resourced languages and a poor
+one for Azerbaijani, so use `small` or larger there before trusting a flag.
 
-That ordering is the useful signal: **the further a language sits from the engine's training
-centre of gravity, the more you should measure instead of assume.**
+With a strong gate the European languages and Turkish come back nearly intact (0.00–0.08)
+and Azerbaijani is still the hardest, which is the ordering the pipeline is built to surface
+rather than hide.
+
+These numbers are for Voxa's default engine, `edge`, on the Edge-narrated clip. The clip in
+`web/public/demo/` is the Gemini-narrated one, and its dubs use Gemini 3.8 Flash TTS.
 
 ## Limitations — read before quoting these numbers
 
 This is a **pilot run, not an authoritative benchmark.** Specifically:
 
-1. **The sample is two segments.** One bad word moves the average enormously. These numbers
-   cannot support a confident per-language ranking.
-2. **WER is content-dependent.** This clip contains a proper noun ("Venus") that several
-   engines render as a loan word; a different script would produce different numbers for the
-   same engine.
-3. **One engine only.** Comparing `edge` against `openai` needs an API key, so it is not part
-   of the default run.
-4. **One take per cell.** Nothing here is averaged over repeated runs.
+1. **The sample is four lines.** One misheard word still moves the average a lot. These
+   numbers cannot support a confident per-language ranking.
+2. **WER is content-dependent.** The script has a brand name ("Voxa") that engines and gates
+   treat differently per language; another script would give other numbers for the same
+   engine.
+3. **One engine, one take.** Comparing `edge` against `openai` needs an API key, and nothing
+   here is averaged over repeated runs.
+4. **The translations are hand-made**, so they are likely cleaner than a machine
+   translation would be. That isolates the speech, which is the point, but it is not what a
+   default `google` run produces.
 
-An earlier internal measurement recorded `az` + edge at **0.41** on a different source clip —
-half of what this run reports. Both numbers are probably "correct" for their own clip, which
-is exactly the point: **a WER figure without its source material attached is not a claim you
-can defend.** Any published figure should state the clip, the models and the date, as the
-table above does.
+An earlier run (2026-07-18), on a clip that is no longer distributed, recorded `az` + edge at
+0.82 with a `base` gate, and an internal one before it 0.41. Read next to the table above,
+that is mostly the gate: **a WER figure without its clip, its gate model and its date
+attached is not a claim you can defend.**
 
 ## Extending it
 
@@ -82,8 +101,8 @@ Useful directions, roughly in order of value:
 - **Engine comparison** — `--engines edge openai` on the same clip (needs `OPENAI_API_KEY`).
 - **Low-resource languages** — `az`, `ka`, `hy`, `uz`, `kk`, `sw`, `vi`. These are where the
   differences are large and where almost nobody publishes numbers.
-- **Gate sensitivity** — `--gate-model tiny` vs `base` vs `small`. A weak gate model
-  misreads a good voice, so the gate itself needs calibrating per language.
+- **Gate sensitivity** — `--gate-model base` vs `small` vs `large-v3`. A weak gate model
+  misreads a good voice (see Azerbaijani above), so the gate needs calibrating per language.
 
 Contributions of measured numbers are welcome — please include the source clip (or a link to
 it) alongside the table so the run can be reproduced.

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/make_demo.py` makes Voxa's demo clip from scratch: our own script, slides drawn in
+  code and a synthetic narrator (Gemini TTS, or Edge with `--narrator edge`), plus a hand-made translation per language on the clip's
+  timings. Nothing in it is filmed or borrowed.
+- `scripts/benchmark.py --translations DIR` voices the translations in `DIR` instead of
+  translating, so the speech benchmark runs without a translation service.
+
+### Changed
+
+- The demo at `web/public/demo/` is now that clip, narrated by Gemini 3.8 Flash TTS, and its
+  Azerbaijani, Turkish and French dubs, made by Voxa with the same Gemini voice. Voxa has no
+  Gemini engine yet, so the dubs went through `--openai-tts-base-url` and a small local
+  adapter to Gemini's API.
+  The earlier demo came from a third-party video; it is gone from the repository and its
+  history.
+- `docs/BENCHMARK.md` is measured again on the new clip, with a `base` and a `large-v3` gate
+  side by side: Azerbaijani scores 0.59 with the first and 0.14 with the second, on the same
+  audio.
+
 ## [2.2.0] - 2026-12-12
 
 ### Added
