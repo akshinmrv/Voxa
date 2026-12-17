@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { BackendError, Loading } from "@/components/app/query-states";
 import { cn } from "@/lib/utils";
+import { StorageCard } from "./storage-card";
 
 const STATUS = {
   ok: { icon: CheckCircle2, tone: "text-success" },
@@ -179,6 +180,7 @@ export function SystemView() {
         );
       })}
       <p className="text-ui-small text-fg-subtle">{t("deepHint")}</p>
+      <StorageCard />
     </div>
   );
 }

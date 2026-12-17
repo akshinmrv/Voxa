@@ -739,6 +739,8 @@
         "workersHint": "How many segments the cloud engines (OpenAI, Edge) synthesize at once. Default 4; range 1–16. Higher is faster but may hit your API rate limit. Offline engines ignore it.",
         "concurrentLabel": "Videos dubbed at once",
         "concurrentHint": "How many jobs run in parallel instead of queueing. Default 1; range 1–4. Raising it helps when the engines wait on the network (cloud translation and speech) and costs memory when they don't — each job loads its own Whisper model. Two dubs of the same video always run one after the other.",
+        "uploadLimitLabel": "Largest video, in GB",
+        "uploadLimitHint": "A bigger upload is turned away before any of it is read, and so is one the disk hasn't room for. Empty is 20 GB.",
         "qualityGateLabel": "Quality gate (score & retry speech)",
         "qualityGateHint": "Scores each synthesized line and re-renders a garbled one with neutral delivery. Slower, OpenAI TTS. Off by default.",
         "autoDownloadLabel": "Save each dub automatically",
@@ -1021,6 +1023,25 @@
         "engines": "Install it under Engines"
       },
       "deepHint": "voxa doctor --deep also loads XTTS and pyannote to see that they work. That takes a while, so it stays in the command line. What each check found is written in English.",
+      "storage": {
+        "title": "Storage",
+        "total": "Voxa keeps {size}",
+        "free": "{size} free on this disk",
+        "parts": {
+          "dubs": "Dubs and their work",
+          "uploads": "Uploads",
+          "voices": "Voice library",
+          "history": "History"
+        },
+        "olderThan": "Remove dubs that ended more than",
+        "days": "{count, plural, one {# day} other {# days}} ago",
+        "clean": "Clean up…",
+        "nothing": "No dub ended more than {count, plural, one {# day} other {# days}} ago.",
+        "confirmTitle": "Remove the old dubs?",
+        "confirmBody": "This removes {dubs, plural, =0 {no dub} one {# dub} other {# dubs}} that ended more than {count, plural, one {# day} other {# days}} ago, with {dubs, plural, one {its} other {their}} videos, subtitles and work folders, and {folders, plural, =0 {no unused work folder} one {# unused work folder} other {# unused work folders}}: about {size} in all. This can't be undone.",
+        "keep": "Keep them",
+        "delete": "Remove"
+      },
       "sections": {
         "Required": "Required",
         "Speed": "Speed",

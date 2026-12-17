@@ -94,6 +94,13 @@ Asılılığı olmayanlar: WP-02, WP-04, WP-05, WP-11, WP-12, WP-13, WP-14, WP-1
   qovluqlarını silir (test müvəqqəti qovluqda aparılır).
 - Ayarlar → Sistem bölməsində tutulan yer və "köhnəni sil" düyməsi var. Silmədən əvvəl təsdiq soruşulur.
 
+**Vəziyyət (2026-12-18): görüldü.** Upload köçürülür (`create_job`), 24 saatdan köhnə qalıqlar startda silinir
+(`prune_uploads`); `UploadGuard` Content-Length ilə 413/507 qaytarır, Content-Length olmadıqda limit axın zamanı
+yoxlanır; limit Ayarlar → Performans (`maxUploadGB`, defolt 20). Fayllarla silinən dublyaj iş qovluğunu da aparır, əgər
+başqa dublyaj ondan istifadə etmirsə (`remove_job`). "Yaddaş" kartı Sistem səhifəsindədir (Ayarlarda yox):
+`GET /api/storage`, `POST /api/storage/clean` (`dryRun` defolt, silmədən əvvəl dialoq). `voxa clean` defolt olaraq
+yalnız siyahı göstərir, `--yes` ilə silir (`--dry-run` əvəzinə). `tests/test_storage.py` (14); brauzerdə canlı yoxlandı.
+
 ---
 
 ## WP-05 · Sənəd düzəlişləri 🟠

@@ -739,6 +739,8 @@
         "workersHint": "Bulud mühərrikləri (OpenAI, Edge) eyni anda neçə sətri səsləndirir. Defolt 4; aralıq 1–16. Çox olanda daha sürətlidir, amma API-nin sorğu limitinə çata bilər. Oflayn mühərriklər bunu nəzərə almır.",
         "concurrentLabel": "Eyni anda dublyaj olunan videolar",
         "concurrentHint": "Neçə iş növbə gözləmədən paralel işləyir. Defolt 1; aralıq 1–4. Mühərriklər şəbəkəni gözləyəndə (buludda tərcümə və nitq) artırmaq kömək edir, gözləməyəndə isə yaddaş aparır: hər iş öz Whisper modelini yükləyir. Eyni videonun iki dublyajı həmişə bir-birinin ardınca işləyir.",
+        "uploadLimitLabel": "Ən böyük video, GB",
+        "uploadLimitHint": "Daha böyük yükləmə, eləcə də diskdə yeri olmayan yükləmə, heç nə oxunmadan rədd edilir. Boş qalsa, 20 GB-dır.",
         "qualityGateLabel": "Keyfiyyət nəzarəti (qiymətləndir və yenidən səsləndir)",
         "qualityGateHint": "Səsləndirilən hər sətri qiymətləndirir, pozulmuş sətri neytral danışıqla yenidən səsləndirir. Daha yavaşdır, OpenAI nitqi ilə işləyir. Defolt olaraq söndürülüb.",
         "autoDownloadLabel": "Hər dublyajı avtomatik yadda saxla",
@@ -1021,6 +1023,25 @@
         "engines": "Mühərriklərdə quraşdır"
       },
       "deepHint": "voxa doctor --deep XTTS və pyannote-u da yükləyib işlədiklərini yoxlayır. Bu uzun çəkir, ona görə komanda sətrində qalır. Yoxlamaların tapdıqları ingiliscə yazılır.",
+      "storage": {
+        "title": "Yaddaş",
+        "total": "Voxa {size} saxlayır",
+        "free": "Bu diskdə {size} boş yer var",
+        "parts": {
+          "dubs": "Dublyajlar və iş faylları",
+          "uploads": "Yükləmələr",
+          "voices": "Səs kitabxanası",
+          "history": "Tarixçə"
+        },
+        "olderThan": "Bundan əvvəl bitən dublyajları sil:",
+        "days": "{count} gün əvvəl",
+        "clean": "Təmizlə…",
+        "nothing": "{count} gündən əvvəl bitmiş dublyaj yoxdur.",
+        "confirmTitle": "Köhnə dublyajlar silinsin?",
+        "confirmBody": "Silinəcək: {count} gündən əvvəl bitmiş dublyajlar ({dubs}), videoları, altyazıları və iş qovluqları ilə birlikdə, və istifadə olunmayan iş qovluqları ({folders}). Cəmi təxminən {size}. Bunu geri qaytarmaq olmaz.",
+        "keep": "Saxla",
+        "delete": "Sil"
+      },
       "sections": {
         "Required": "Vacib",
         "Speed": "Sürət",

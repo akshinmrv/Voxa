@@ -7202,6 +7202,69 @@ def voices_cli(argv: Sequence[str]) -> int:
     return 1 if failed else 0
 
 
+def find_work_dirs(root: Path, older_than_days: float = 0,
+                   now: Optional[float] = None) -> List[Tuple[Path, int, float]]:
+    """The work dirs Voxa left under `root` (each `<video>_work` with Voxa's state.json in it,
+    in `root` and the folders right under it), last touched more than older_than_days days
+    ago: each with its size in bytes and its age in days, oldest first."""
+    now = time.time() if now is None else now
+    found = []
+    for path in sorted({*root.glob("*_work"), *root.glob("*/*_work")}):
+        state = path / "state.json"
+        try:
+            if not path.is_dir() or not state.is_file():
+                continue
+            json.loads(state.read_text(encoding="utf-8")).get("steps_completed")
+            age = (now - state.stat().st_mtime) / 86400
+        except (OSError, ValueError, AttributeError):
+            continue
+        if age < older_than_days:
+            continue
+        size = sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+        found.append((path, size, age))
+    return sorted(found, key=lambda item: -item[2])
+
+
+def _gb(size: int) -> str:
+    return f"{size / (1 << 30):.2f} GB" if size >= 1 << 28 else f"{size / (1 << 20):.0f} MB"
+
+
+def clean_cli(argv: Sequence[str]) -> int:
+    """`voxa clean`: the work dirs dubs left, and with --yes, deleting them."""
+    parser = argparse.ArgumentParser(
+        prog="voxa clean",
+        description="List the work dirs Voxa's dubs left (<video>_work, with the audio, "
+                    "transcript and clips a dub is resumed from), and with --yes delete them. "
+                    "The dubbed videos next to them stay.")
+    parser.add_argument("folder", nargs="?", default=".",
+                        help="Where to look: this folder and the folders in it (default: .)")
+    parser.add_argument("--older-than", type=float, default=0, metavar="DAYS",
+                        help="Only work dirs untouched for this many days")
+    parser.add_argument("--yes", action="store_true", help="Delete them (default: only list)")
+    args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
+    found = find_work_dirs(Path(args.folder), args.older_than)
+    if not found:
+        print("Nothing to clean: no Voxa work dirs here"
+              + (f" older than {args.older_than:g} days." if args.older_than else "."))
+        return 0
+    for path, size, age in found:
+        print(f"  {_gb(size):>10}  {age:5.0f} days  {path}")
+    total = sum(size for _, size, _ in found)
+    if not args.yes:
+        print(f"{len(found)} work dir(s), {_gb(total)}. Run again with --yes to delete them; "
+              f"a dub of those videos would then start over.")
+        return 0
+    for path, _, _ in found:
+        shutil.rmtree(path, ignore_errors=True)
+    print(f"🧹 Deleted {len(found)} work dir(s), {_gb(total)}.")
+    return 0
+
+
 def engines_cli(argv: Sequence[str]) -> int:
     """`voxa engines`: the engines Voxa installs into environments of their own."""
     import voxa_engines
@@ -7270,6 +7333,9 @@ def cli():
     # `voxa voices --lang az` lists the voices to choose from.
     if sys.argv[1:2] == ["voices"]:
         sys.exit(voices_cli(sys.argv[2:]))
+    # `voxa clean` lists (and with --yes deletes) the work dirs dubs left.
+    if sys.argv[1:2] == ["clean"]:
+        sys.exit(clean_cli(sys.argv[2:]))
     # `voxa serve` launches the optional operator web server (see voxa_server.py), and
     # `voxa studio` runs it and shows its console in a window of its own (voxa_studio.py),
     # or the browser. Both live behind the [serve] extra so the default install stays lean.

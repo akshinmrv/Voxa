@@ -216,6 +216,8 @@ export type VoxaSettings = {
     ttsWorkers: number | null;
     /** How many dubbing jobs may run at once (1 = one at a time). */
     maxConcurrentJobs: number | null;
+    /** The largest video the console takes, in GB; null is the default (20). */
+    maxUploadGB?: number | null;
     /** Save each dub automatically as soon as it finishes. */
     autoDownload: boolean;
     /** Ask PyPI once a day whether a newer Voxa is out. */
@@ -239,6 +241,7 @@ export type SettingsPatch = {
     qualityGate?: boolean;
     ttsWorkers?: number | null;
     maxConcurrentJobs?: number | null;
+    maxUploadGB?: number | null;
     autoDownload?: boolean;
     checkUpdates?: boolean;
     device?: "auto" | "cpu" | "cuda" | "mps" | null;
@@ -289,6 +292,19 @@ export type KeysStatus = {
   /** Keys a speech engine needs of its own (Gemini's). */
   speech?: ProviderKeyStatus[];
 };
+
+/** What Voxa keeps, by kind, and the disk's free space (GET /api/storage). Bytes. */
+export type StorageReport = {
+  folder: string;
+  parts: { dubs: number; uploads: number; voices: number; history: number };
+  total: number;
+  diskFree: number;
+  diskTotal: number;
+  uploadLimit: number;
+};
+
+/** What cleaning up removed, or with dryRun would remove (POST /api/storage/clean). */
+export type CleanResult = { dubs: number; folders: number; bytes: number; done: boolean };
 
 /** Result of POST /api/providers/{id}/test — a cheap key/reachability check. */
 export type ProviderTestResult = {

@@ -1,16 +1,18 @@
 import { API_BASE } from "./config";
 import type {
+  CleanResult,
   DoctorReport,
   InstallableEngine,
   JobConfig,
   JobSummary,
   JobTranslation,
-  LibraryVoice,
-  VoiceList,
   KeysStatus,
+  LibraryVoice,
   ProviderTestResult,
   SettingsPatch,
+  StorageReport,
   UpdateStatus,
+  VoiceList,
   VoxaOptions,
   VoxaSettings,
 } from "./types";
@@ -230,6 +232,21 @@ export async function revealFile(
 /** What `voxa doctor` says; with online, Google, Edge and Hugging Face are tried too. */
 export async function getDoctor(online = false): Promise<DoctorReport> {
   return asJson(await fetch(`${API_BASE}/api/doctor?online=${online}`, { cache: "no-store" }));
+}
+
+export async function getStorage(): Promise<StorageReport> {
+  return asJson(await fetch(`${API_BASE}/api/storage`, { cache: "no-store" }));
+}
+
+/** Remove the dubs that ended more than `days` days ago; with dryRun, only say what would go. */
+export async function cleanStorage(days: number, dryRun: boolean): Promise<CleanResult> {
+  return asJson(
+    await fetch(`${API_BASE}/api/storage/clean`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ olderThanDays: days, dryRun }),
+    }),
+  );
 }
 
 export async function getUpdate(): Promise<UpdateStatus> {

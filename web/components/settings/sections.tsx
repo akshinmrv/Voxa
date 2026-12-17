@@ -468,6 +468,24 @@ export function PerformanceSection({ values, set, options }: SectionProps) {
           onChange={(e) => set({ maxConcurrentJobs: e.target.value })}
         />
       </Row>
+      <Row
+        id="maxUploadGB"
+        htmlFor="maxUploadGB"
+        label={t("uploadLimitLabel")}
+        hint={t("uploadLimitHint")}
+      >
+        <Input
+          id="maxUploadGB"
+          type="number"
+          min={1}
+          max={1000}
+          step={1}
+          placeholder="20"
+          className={NUMBER}
+          value={values.maxUploadGB}
+          onChange={(e) => set({ maxUploadGB: e.target.value })}
+        />
+      </Row>
       <Row id="ttsWorkers" htmlFor="ttsWorkers" label={t("workersLabel")} hint={t("workersHint")}>
         <Input
           id="ttsWorkers"

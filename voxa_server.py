@@ -192,6 +192,13 @@ WORKSPACE = Path.cwd() / ".voxa_serve"
 UPLOAD_DIR = WORKSPACE / "uploads"
 JOBS_DIR = WORKSPACE / "jobs"
 
+# The largest video the console takes (Settings → Performance), in GB, and the disk it must
+# leave free besides; an upload no dub has taken this long after is a leftover.
+UPLOAD_LIMIT_GB_DEFAULT = 20
+UPLOAD_LIMIT_GB_RANGE = (1, 1000)
+FREE_SPACE_MARGIN = 1 << 30
+LEFTOVER_UPLOAD_AGE_S = 24 * 3600
+
 # Dubbing is heavy (each job is a separate process with its own Whisper model), so the number
 # of dubs running at once is bounded. The default is one — the machine isn't thrashed unless
 # the operator opts in — and the ceiling is deliberately low, since raising it trades memory
@@ -851,7 +858,9 @@ def default_settings() -> dict:
                      # Ask PyPI once a day whether a newer Voxa is out (voxa.latest_version).
                      "checkUpdates": True,
                      # Where the local models run (voxa --device); None is "auto".
-                     "device": None},
+                     "device": None,
+                     # The largest video the console takes, in GB; None is the default.
+                     "maxUploadGB": None},
     }
 
 
@@ -1382,6 +1391,57 @@ def test_provider(pid: str) -> dict:
 # App
 # --------------------------------------------------------------------------- #
 
+def upload_limit_bytes(settings: Optional[dict] = None) -> int:
+    """The largest video the console takes: Settings → Performance, else the default."""
+    src = settings if settings is not None else read_settings()
+    raw = (src.get("advanced") or {}).get("maxUploadGB")
+    low, high = UPLOAD_LIMIT_GB_RANGE
+    gb = raw if isinstance(raw, int) and low <= raw <= high else UPLOAD_LIMIT_GB_DEFAULT
+    return gb * (1 << 30)
+
+
+def disk_free() -> int:
+    """Free space on the disk the workspace is on."""
+    where = WORKSPACE if WORKSPACE.exists() else Path.cwd()
+    return shutil.disk_usage(where).free
+
+
+def upload_refusal(size: int) -> Optional[JSONResponse]:
+    """Why a video of `size` bytes can't be taken, before any of it is read: over the limit
+    (413), or more than the disk has free with room to dub it (507). None if it can."""
+    limit = upload_limit_bytes()
+    if size > limit:
+        return JSONResponse(status_code=413, content={"detail": (
+            f"That video is {size / (1 << 30):.1f} GB; this Voxa takes videos up to "
+            f"{limit / (1 << 30):.0f} GB (Settings → Performance).")})
+    free = disk_free()
+    if size + FREE_SPACE_MARGIN > free:
+        return JSONResponse(status_code=507, content={"detail": (
+            f"The disk has {free / (1 << 30):.1f} GB free, too little for a "
+            f"{size / (1 << 30):.1f} GB video and its dub. Free some space (the System "
+            f"page shows what Voxa keeps), then try again.")})
+    return None
+
+
+class UploadGuard:
+    """ASGI middleware that turns away an upload too big for the limit or the disk from its
+    Content-Length, before the server reads (and spools) any of it."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if (scope["type"] == "http" and scope.get("method") == "POST"
+                and scope.get("path") == "/api/upload"):
+            length = dict(scope.get("headers") or []).get(b"content-length")
+            if length and length.isdigit():
+                refusal = upload_refusal(int(length))
+                if refusal is not None:
+                    await refusal(scope, receive, send)
+                    return
+        await self.app(scope, receive, send)
+
+
 app = FastAPI(title="Voxa operator server", version=voxa.__dict__.get("__version__", "1.0.0"))
 
 # The operator UI is served separately (Next.js dev on :3000, or a static build);
@@ -1393,6 +1453,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 # Added last, so it runs first: nothing reaches a route, or the console, before admission().
+app.add_middleware(UploadGuard)
 app.add_middleware(AccessGuard)
 
 
@@ -1481,6 +1542,13 @@ async def put_settings(patch: SettingsPatch, _: None = Depends(require_local)) -
                 raise HTTPException(
                     status_code=422,
                     detail=f"ttsWorkers must be between {TTS_WORKERS_MIN} and {TTS_WORKERS_MAX}.")
+        limit = (data["advanced"] or {}).get("maxUploadGB")
+        if limit is not None:
+            low, high = UPLOAD_LIMIT_GB_RANGE
+            if not isinstance(limit, int) or isinstance(limit, bool) or not low <= limit <= high:
+                raise HTTPException(status_code=422,
+                                    detail=f"maxUploadGB must be a whole number from {low} "
+                                           f"to {high}.")
         concurrent = (data["advanced"] or {}).get("maxConcurrentJobs")
         if concurrent is not None:
             try:
@@ -1590,16 +1658,42 @@ def doctor(online: bool = False) -> dict:
             "ready": not any(check.status == "fail" for check in checks)}
 
 
+def prune_uploads(now: Optional[float] = None) -> int:
+    """Delete what an upload left that no dub took (a dub moves its video out) within
+    LEFTOVER_UPLOAD_AGE_S, as an older Voxa copied them instead. Returns how many went."""
+    now = time.time() if now is None else now
+    gone = 0
+    if not UPLOAD_DIR.is_dir():
+        return 0
+    taken = {path.resolve() for path in UPLOADS.values() if path.exists()}
+    for path in UPLOAD_DIR.iterdir():
+        try:
+            if (path.is_file() and path.resolve() not in taken
+                    and now - path.stat().st_mtime > LEFTOVER_UPLOAD_AGE_S):
+                path.unlink()
+                gone += 1
+        except OSError:
+            pass
+    return gone
+
+
 @app.post("/api/upload")
 async def upload(file: UploadFile = File(...)) -> dict:
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     file_id = uuid.uuid4().hex
     dest = UPLOAD_DIR / f"{file_id}_{_safe_name(file.filename or 'video.mp4')}"
     size = 0
+    limit = upload_limit_bytes()
     hasher = hashlib.sha256()
     with dest.open("wb") as out:
         while chunk := await file.read(1024 * 1024):
             size += len(chunk)
+            if size > limit:            # no Content-Length to have turned it away earlier
+                out.close()
+                dest.unlink(missing_ok=True)
+                raise HTTPException(status_code=413, detail=(
+                    f"This Voxa takes videos up to {limit / (1 << 30):.0f} GB "
+                    f"(Settings → Performance)."))
             out.write(chunk)
             hasher.update(chunk)
     UPLOADS[file_id] = dest
@@ -1811,8 +1905,14 @@ async def create_job(body: CreateJobModel) -> dict:
         work_dir.mkdir(parents=True, exist_ok=True)
         file_name = _safe_name(Path(src.name).name.split("_", 1)[-1])
         dest_video = work_dir / file_name
-        if not dest_video.exists() or dest_video.stat().st_size != src.stat().st_size:
-            shutil.copy2(src, dest_video)
+        # Moved, not copied, so the video is on the disk once. A second language from the
+        # same upload finds it moved already; the same video uploaded again finds it there.
+        if src.resolve() != dest_video.resolve():
+            if dest_video.exists() and dest_video.stat().st_size == src.stat().st_size:
+                src.unlink(missing_ok=True)
+            else:
+                shutil.move(str(src), str(dest_video))
+            UPLOADS[body.fileId] = dest_video
         job = Job(id=job_id, file_name=file_name, config=body.config, work_dir=work_dir)
     else:
         raise HTTPException(status_code=400, detail="Provide either fileId or sourceUrl")
@@ -2070,14 +2170,19 @@ def _same_file(a: Optional[Path], b: Optional[Path]) -> bool:
 async def delete_job(job_id: str, files: bool = False) -> dict:
     """Take a dub off the list: its record and the lines it kept go. With files=true its video
     and subtitles go too, unless another dub on the list made the same files (the same video
-    into the same language again). The video's work dir stays: other dubs of it reuse what it
-    holds, its transcription first."""
+    into the same language again), and so does its video's work dir, with the video and
+    everything made from it, once no dub on the list uses it."""
     job = _job_or_404(job_id)
     if job.status in ("queued", "running"):
         raise HTTPException(status_code=409, detail="Stop the dub before removing it.")
+    return {"deleted": job_id, "removedFiles": remove_job(job, files)}
+
+
+def remove_job(job: Job, files: bool) -> List[str]:
+    """What delete_job does, for a job at rest; returns the names of the files that went."""
     removed = []
+    others = [j for j in JOBS.values() if j is not job]
     if files:
-        others = [j for j in JOBS.values() if j is not job]
         for path in (job.result_video, job.result_srt):
             if not path or not path.exists() or any(
                     _same_file(path, o.result_video) or _same_file(path, o.result_srt)
@@ -2088,14 +2193,104 @@ async def delete_job(job_id: str, files: bool = False) -> dict:
                 removed.append(path.name)
             except OSError:
                 pass
+        work = job.work_dir
+        if (work and work.is_dir() and _inside(work, JOBS_DIR)
+                and not any(o.work_dir and _same_file(o.work_dir, work) for o in others)):
+            shutil.rmtree(work, ignore_errors=True)
+            removed.append(f"{work.name}/")
     for path in (job.translation_file, _history_dir() / f"{job.id}.json"):
         try:
             if path:
                 path.unlink(missing_ok=True)
         except OSError:
             pass
-    JOBS.pop(job_id, None)
-    return {"deleted": job_id, "removedFiles": removed}
+    JOBS.pop(job.id, None)
+    return removed
+
+
+def dir_size(path: Path) -> int:
+    """Bytes in the files under `path` (0 when it isn't there)."""
+    total = 0
+    try:
+        for entry in os.scandir(path):
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    total += dir_size(Path(entry.path))
+                elif entry.is_file(follow_symlinks=False):
+                    total += entry.stat(follow_symlinks=False).st_size
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return total
+
+
+def storage_report() -> dict:
+    """What Voxa keeps, by kind, and how much the disk has free."""
+    parts = {"dubs": dir_size(JOBS_DIR), "uploads": dir_size(UPLOAD_DIR),
+             "voices": dir_size(_voices_dir()),
+             "history": dir_size(_history_dir()) + dir_size(WORKSPACE / "translations")}
+    usage = shutil.disk_usage(WORKSPACE if WORKSPACE.exists() else Path.cwd())
+    return {"folder": str(WORKSPACE.resolve()), "parts": parts, "total": sum(parts.values()),
+            "diskFree": usage.free, "diskTotal": usage.total,
+            "uploadLimit": upload_limit_bytes()}
+
+
+def stale_jobs(days: int, now: float) -> List[Job]:
+    """The dubs at rest that ended (or, never run, were made) more than `days` days ago."""
+    cutoff = now - days * 86400
+    return [job for job in JOBS.values() if job.status in JOB_AT_REST
+            and (job.finished_at or job.created_at) <= cutoff]
+
+
+def unused_work_dirs(days: int, now: float) -> List[Path]:
+    """Work dirs no dub on the list uses, untouched for more than `days` days (a dub removed
+    without its files, or one an older Voxa left)."""
+    if not JOBS_DIR.is_dir():
+        return []
+    used = {j.work_dir.resolve() for j in JOBS.values() if j.work_dir}
+    cutoff = now - days * 86400
+    out = []
+    for path in JOBS_DIR.iterdir():
+        try:
+            if path.is_dir() and path.resolve() not in used and path.stat().st_mtime <= cutoff:
+                out.append(path)
+        except OSError:
+            pass
+    return out
+
+
+class CleanBody(BaseModel):
+    olderThanDays: int = Field(30, ge=0, le=3650)
+    # Only say what would go (the console asks before it deletes).
+    dryRun: bool = True
+
+
+@app.get("/api/storage")
+async def storage() -> dict:
+    return await asyncio.to_thread(storage_report)
+
+
+@app.post("/api/storage/clean")
+async def clean_storage(body: CleanBody, _: None = Depends(require_local)) -> dict:
+    """Remove the dubs that ended more than olderThanDays days ago, with their files and work
+    dirs, and the work dirs no dub uses; dryRun only says what that would free."""
+    now = time.time()
+    jobs = stale_jobs(body.olderThanDays, now)
+    dirs = unused_work_dirs(body.olderThanDays, now)
+    going = {j.id for j in jobs}
+    whole = {j.work_dir.resolve() for j in jobs if j.work_dir and _inside(j.work_dir, JOBS_DIR)
+             and all(o.id in going for o in JOBS.values()
+                     if o.work_dir and _same_file(o.work_dir, j.work_dir))}
+    sizes = await asyncio.to_thread(
+        lambda: sum(dir_size(d) for d in whole) + sum(dir_size(d) for d in dirs))
+    if body.dryRun:
+        return {"dubs": len(jobs), "folders": len(dirs), "bytes": sizes, "done": False}
+    for job in jobs:
+        remove_job(job, files=True)
+    for path in dirs:
+        shutil.rmtree(path, ignore_errors=True)
+    return {"dubs": len(jobs), "folders": len(dirs), "bytes": sizes, "done": True}
 
 
 SOURCE_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
@@ -2511,6 +2706,9 @@ def run_from_cli(argv: List[str], prog: str = "voxa serve") -> int:
 
     WORKSPACE.mkdir(parents=True, exist_ok=True)
     earlier = load_history()
+    leftovers = prune_uploads()
+    if leftovers:
+        print(f"🧹 Removed {leftovers} upload{'s' if leftovers != 1 else ''} no dub took")
     _exit_with_studio()
     detected = [k for k in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY") if os.environ.get(k)]
     # A wildcard bind is reachable on loopback; the browser can't open 0.0.0.0 itself.

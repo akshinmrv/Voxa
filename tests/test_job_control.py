@@ -259,9 +259,12 @@ def test_removing_a_dub_keeps_its_files_unless_asked(ws):
 def test_removing_a_dub_with_its_files(ws):
     job = _finished(ws)
     reply = TestClient(srv.app).delete("/api/jobs/j1?files=true").json()
-    assert sorted(reply["removedFiles"]) == ["captions_de.srt", "talk_dubbed_de.mp4"]
+    work = f"{job.work_dir.name}/"
+    assert sorted(reply["removedFiles"]) == sorted(["captions_de.srt", "talk_dubbed_de.mp4", work])
     assert not job.result_video.exists() and not job.result_srt.exists()
-    assert job.work_dir.exists()                         # other dubs of the video reuse it
+    # No other dub on the list uses the video, so its work dir went too (test_storage.py has
+    # the case where another does).
+    assert not job.work_dir.exists()
 
 
 def test_files_another_dub_made_too_are_kept(ws):

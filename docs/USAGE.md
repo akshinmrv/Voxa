@@ -213,6 +213,11 @@ character count into a cost.
 { "llm_prices": { "gpt-5": [1.25, 10], "claude-opus-4-8": [15, 75] }, "tts_price": 12.0 }
 ```
 
+**Disk.** A dub keeps a `<video>_work` folder next to the video, so a rerun resumes instead of
+starting over. `voxa clean` lists them with their size, `voxa clean --older-than 30 --yes`
+deletes those untouched for a month. In the console, the System page shows what Voxa keeps
+and removes old dubs.
+
 **Logs.** `--log-format json` writes one JSON object per line. `--verbose` adds debug output,
 including third-party libraries.
 

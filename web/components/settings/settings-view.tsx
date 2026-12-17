@@ -111,6 +111,12 @@ const FIELDS: { id: string; section: SectionId; label: string; hint?: string }[]
     hint: "advanced.concurrentHint",
   },
   {
+    id: "maxUploadGB",
+    section: "performance",
+    label: "advanced.uploadLimitLabel",
+    hint: "advanced.uploadLimitHint",
+  },
+  {
     id: "ttsWorkers",
     section: "performance",
     label: "advanced.workersLabel",

@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The console's System page shows what Voxa keeps** (dubs with their work, uploads, the voice
+  library, history) and how much the disk has free, and removes the dubs that ended more than
+  7, 30 or 90 days ago with their videos and work folders, after saying what will go.
+- `voxa clean [folder] [--older-than DAYS]` lists the `<video>_work` folders the command line
+  left (only those with Voxa's `state.json` in them) and their size; `--yes` deletes them.
+- Settings → Performance sets the largest video the console takes (20 GB unless changed).
+
 ### Changed
+
+- **An uploaded video is on the disk once.** It used to stay in `.voxa_serve/uploads/` and be
+  copied into the dub's work folder; it is moved there now, and uploads an older Voxa left are
+  cleared at start. An upload too big for the limit, or for the disk with room to dub it, is
+  turned away before any of it is read.
+- Removing a dub with its files also removes its video's work folder (the video, the audio and
+  every clip), once no other dub on the list uses it; it used to stay for good.
 
 - **The console transcribes with Whisper turbo, as the CLI always has, instead of base.** On
   150 Azerbaijani sentences base got 76% of the words wrong, small 49% and turbo 22%, and on a

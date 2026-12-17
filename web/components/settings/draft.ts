@@ -21,6 +21,7 @@ export type Values = {
   speechRate: string;
   ttsWorkers: string;
   maxConcurrentJobs: string;
+  maxUploadGB: string;
   /** Each LLM provider's default model, by provider. */
   models: Record<string, string>;
 };
@@ -47,6 +48,7 @@ export function savedValues(settings: VoxaSettings, providers: string[]): Values
     speechRate: num(settings.advanced?.speechRate),
     ttsWorkers: num(settings.advanced?.ttsWorkers),
     maxConcurrentJobs: num(settings.advanced?.maxConcurrentJobs),
+    maxUploadGB: num(settings.advanced?.maxUploadGB),
     models: Object.fromEntries(
       providers.map((pid) => [pid, settings.providers?.[pid]?.model ?? ""]),
     ),
@@ -101,6 +103,7 @@ export function toPatch(draft: Draft, saved: Values): SettingsPatch {
   if (changed.has("speechRate")) advanced.speechRate = toNumber(v.speechRate);
   if (changed.has("ttsWorkers")) advanced.ttsWorkers = toNumber(v.ttsWorkers);
   if (changed.has("maxConcurrentJobs")) advanced.maxConcurrentJobs = toNumber(v.maxConcurrentJobs);
+  if (changed.has("maxUploadGB")) advanced.maxUploadGB = toNumber(v.maxUploadGB);
   if (Object.keys(advanced).length) patch.advanced = advanced;
   const models = [...changed].filter((c) => c.startsWith("models."));
   if (models.length) {
