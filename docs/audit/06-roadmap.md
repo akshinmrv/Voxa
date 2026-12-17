@@ -24,7 +24,7 @@ Məqsəd: defolt yol "ilk dəfədən yaxşı nəticə" versin.
 | İş | Tapıntı | Səy | Asılılıq |
 |---|---|---|---|
 | WP-02 ✅ Defoltların vahid mənbəyi (`turbo` hər yerdə — ölçmə cihaza görə seçimi lazımsız etdi), ayarlarda Whisper modeli, dilə görə yoxlama modeli | AI-01, AI-06, UX-02 | S–M | — |
-| WP-03 Google: mənbə dil, backoff, blok tərcümə; Ollama ilə qısaltma | AI-02, AI-03 | M | — |
+| WP-03 ✅ Google: mənbə dil, backoff, blok tərcümə; Ollama ilə qısaltma (canlı yoxlama qismən) | AI-02, AI-03 | M | — |
 | WP-04 Disk: köçürmə, upload limiti, boş yer yoxlaması, `voxa clean`, Yaddaş ayarları | OPS-01 | M | — |
 | WP-05 Sənəd düzəlişləri: `requirements.txt`, ARCHITECTURE, CI-da sənəd yoxlaması | DX-01, DOC-01 | S | — |
 | WP-06 Thread büdcəsi + mərhələ metrikaları (`metrics.json`) | PERF-01, R-PERF-2 | S–M | Xarici auditin Phase 0/1-i ilə birləşdirilə bilər |

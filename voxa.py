@@ -2471,18 +2471,59 @@ def _untranslated_reason(translator: str, target_lang: str) -> str:
             f"to translate.")
 
 
+TRANSLATE_BACKOFF_S = 1.0     # the first wait before asking a translator again; it doubles
+GOOGLE_BLOCK_CHARS = 4500     # lines sent to Google in one request (its web endpoint takes 5000)
+_sleep = time.sleep           # how a retry waits (tests replace it)
+
+# Whisper's codes where Google's differ.
+_GOOGLE_CODES = {"zh": "zh-CN", "he": "iw", "jw": "jv"}
+
+
+def google_source(lang: Optional[str]) -> str:
+    """The source language to give Google for a Whisper or --source-lang code: its own code
+    for it, or "auto" when none is known. Pure."""
+    code = (lang or "").strip()
+    if not code:
+        return "auto"
+    if "-" in code:
+        return code
+    return _GOOGLE_CODES.get(code.lower(), code.lower())
+
+
+def _google(source: str, target: str):
+    """A Google translator from `source`, or from "auto" when Google doesn't take that code."""
+    try:
+        return GoogleTranslator(source=source, target=target)
+    except Exception:
+        return GoogleTranslator(source="auto", target=target)
+
+
+def _retry_wait(attempt: int) -> None:
+    """Wait before asking again: TRANSLATE_BACKOFF_S, doubling with each try, and a little
+    randomness, so lines retried together don't all ask at the same moment."""
+    _sleep(TRANSLATE_BACKOFF_S * (2 ** attempt) + random.uniform(0, TRANSLATE_BACKOFF_S / 2))
+
+
 def translate_with_retry(text: str, target_lang: str, translator_type: str,
                          ollama_model: str, max_retries: int = 3,
                          llm_model: Optional[str] = None,
-                         llm_api_key: Optional[str] = None) -> str:
+                         llm_api_key: Optional[str] = None,
+                         source_lang: Optional[str] = None) -> str:
+    """One line translated, asked up to max_retries times with a growing wait between tries.
+    Once Google turns this network away it isn't asked again: the line goes straight to the
+    other translator, as asking more only lengthens the refusal."""
     for attempt in range(max_retries):
+        if attempt:
+            _retry_wait(attempt - 1)
         try:
             if translator_type == "google":
-                translated = GoogleTranslator(source='auto', target=target_lang).translate(text)
+                if _GOOGLE_REFUSED:
+                    break
+                translated = _google(google_source(source_lang), target_lang).translate(text)
                 if translated and translated != text:
                     return translated
             elif translator_type == "ollama":
-                translated = translate_ollama(text, target_lang, ollama_model)
+                translated = translate_ollama(text, target_lang, ollama_model, source_lang)
                 if translated and translated != text:
                     return translated
             elif translator_type in LLM_PROVIDERS:
@@ -2495,18 +2536,85 @@ def translate_with_retry(text: str, target_lang: str, translator_type: str,
         except Exception as e:
             if translator_type == "google" and _google_refused(e):
                 _google_refusal(True)
+                break
             if attempt == max_retries - 1:
                 _LOG.warning(f"Translation failed after {max_retries} attempts: {e}")
     try:
         if translator_type == "google":
             _LOG.info("Falling back to Ollama translator")
-            return translate_ollama(text, target_lang, ollama_model)
+            return translate_ollama(text, target_lang, ollama_model, source_lang)
         else:
+            if _GOOGLE_REFUSED:
+                return text
             _LOG.info("Falling back to Google translator")
-            return GoogleTranslator(source='auto', target=target_lang).translate(text)
+            return _google(google_source(source_lang), target_lang).translate(text)
     except Exception as e:
         _LOG.error(f"All translation methods failed for '{text[:50]}...': {e}")
         return text
+
+
+def google_blocks(texts: Sequence[str], block_chars: int = GOOGLE_BLOCK_CHARS) -> List[List[int]]:
+    """The lines' indices in the requests Google gets them in: consecutive lines, up to
+    block_chars characters with the line breaks between them. A line longer than that goes on
+    its own. Pure."""
+    blocks: List[List[int]] = []
+    size = 0
+    for i, text in enumerate(texts):
+        length = len(text) + 1
+        if blocks and size + length <= block_chars:
+            blocks[-1].append(i)
+            size += length
+        else:
+            blocks.append([i])
+            size = length
+    return blocks
+
+
+def _google_block(lines: Sequence[str], target_lang: str, source: str,
+                  max_retries: int = 3) -> Optional[List[str]]:
+    """Lines translated in one Google request, one per line break, or None when Google failed
+    or answered with a different number of lines."""
+    joined = "\n".join(" ".join(line.split()) for line in lines)
+    for attempt in range(max_retries):
+        if _GOOGLE_REFUSED:
+            return None
+        if attempt:
+            _retry_wait(attempt - 1)
+        try:
+            answer = _google(source, target_lang).translate(joined)
+        except Exception as e:
+            if _google_refused(e):
+                _google_refusal(True)
+                return None
+            _LOG.debug(f"Google block of {len(lines)} lines failed: {e}")
+            continue
+        parts = [part.strip() for part in str(answer or "").split("\n") if part.strip()]
+        if len(parts) == len(lines):
+            return parts
+        _LOG.debug(f"Google answered {len(parts)} lines for {len(lines)}; asking line by line")
+        return None
+    return None
+
+
+def translate_google_lines(texts: Sequence[str], target_lang: str,
+                           source_lang: Optional[str] = None, ollama_model: str = "llama3",
+                           block_chars: int = GOOGLE_BLOCK_CHARS) -> List[str]:
+    """Every line translated by Google from source_lang (else "auto"). Up to block_chars of
+    consecutive lines go in one request, so Google reads each line next to its neighbours and
+    is asked about twenty times less often; a block that doesn't come back line for line is
+    asked line by line. A line that still fails comes back as it was, for the fallback
+    translator and the untranslated check."""
+    source = google_source(source_lang)
+    out: List[str] = list(texts)
+    for block in tqdm(google_blocks(texts, block_chars), desc="Translating", unit="block"):
+        lines = [texts[i] for i in block]
+        done = _google_block(lines, target_lang, source) if len(lines) > 1 else None
+        if done is None:
+            done = [translate_with_retry(line, target_lang, "google", ollama_model,
+                                         source_lang=source_lang) for line in lines]
+        for i, line in zip(block, done):
+            out[i] = line
+    return out
 
 
 def _ollama_url(path: str) -> str:
@@ -2529,11 +2637,13 @@ def _ollama_url(path: str) -> str:
     return f"{parts.scheme}://{name}:{port}{path}"
 
 
-def translate_ollama(text: str, target_lang: str, model_name: str) -> str:
+def translate_ollama(text: str, target_lang: str, model_name: str,
+                     source_lang: Optional[str] = None) -> str:
     url = _ollama_url("/api/generate")
     full_lang = LANG_MAP.get(target_lang.lower(), target_lang)
+    source = LANG_MAP.get((source_lang or "").lower(), "") if source_lang else ""
     prompt = (
-        f"Translate the following text into {full_lang}. "
+        f"Translate the following {source + ' ' if source else ''}text into {full_lang}. "
         f"Match the tone and style of the original. "
         f"Output ONLY the translation without quotes or explanations.\n\n"
         f"Text: {text}"
@@ -2553,6 +2663,20 @@ def translate_ollama(text: str, target_lang: str, model_name: str) -> str:
     except Exception as e:
         _LOG.warning(f"Ollama error: {e}")
         return text
+
+
+def _ollama_chat(system: str, user: str, model: str, timeout: float = 120.0) -> str:
+    """One answer from a local Ollama model to a system and a user message ("" on failure)."""
+    try:
+        response = requests.post(_ollama_url("/api/chat"), timeout=timeout, json={
+            "model": model, "stream": False, "options": {"temperature": 0.2},
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": user}]})
+        if response.status_code == 200:
+            return str((response.json().get("message") or {}).get("content") or "").strip()
+    except Exception as e:
+        _LOG.warning(f"Ollama error: {e}")
+    return ""
 
 
 def _ollama_unload(model: str) -> Optional[float]:
@@ -3089,7 +3213,6 @@ def _shorten_for_time(text: str, max_chars: int, target_lang: str, provider: str
     """`text`, a line of the dub that is too long to say in its time, reworded by the LLM
     translator in at most about max_chars characters with its meaning kept. None when the
     answer isn't a shorter line in the same language."""
-    p = LLM_PROVIDERS[provider]
     full_lang = LANG_MAP.get(target_lang.lower(), target_lang)
     system = (
         f"You edit {full_lang} dubbing scripts. The line you get is too long to say in the time "
@@ -3102,7 +3225,11 @@ def _shorten_for_time(text: str, max_chars: int, target_lang: str, provider: str
         f"{_with_clause(_translation_style_clause(style))} "
         f"Output only the rewritten line."
     )
-    out = _clean_line(p["chat"](system, text, model or p["default_model"], False, api_key))
+    if provider == "ollama":
+        out = _clean_line(_ollama_chat(system, text, model or "llama3"))
+    else:
+        p = LLM_PROVIDERS[provider]
+        out = _clean_line(p["chat"](system, text, model or p["default_model"], False, api_key))
     if not out or len(out) >= len(text) or _foreign_scripts(out, target_lang):
         return None
     return out
@@ -3112,6 +3239,11 @@ def _line_shortener(args) -> Optional[Callable[[str, int], Optional[str]]]:
     """How this run says a line in fewer words when it is too long for its time: with its LLM
     translator, if it has one (_TimingRun.shorten)."""
     provider = getattr(args, "translator", None)
+    style = getattr(args, "translation_prompt", None) or ""
+    if provider == "ollama":
+        model = getattr(args, "ollama_model", None)
+        return lambda text, max_chars: _shorten_for_time(text, max_chars, args.target_lang,
+                                                         "ollama", model, None, style)
     if provider not in LLM_PROVIDERS:
         return None
     model = getattr(args, f"{provider}_model", None)
@@ -4035,7 +4167,8 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
                   f"(at most {max(faster):.2f}×)")
     for i, over_ms in late:
         tip = "" if _TIMING.shorten else (
-            " An LLM translator (openai, anthropic, openrouter) would say it in fewer words.")
+            " An LLM translator (openai, anthropic, openrouter) or Ollama would say it in "
+            "fewer words.")
         _LOG.warning(f"⚠️  line {i + 1} is {over_ms / 1000:.1f}s longer than its time even at "
                      f"{max_speedup:.2f}×, so the lines after it start late until the next "
                      f"pause.{tip}")
@@ -4168,7 +4301,8 @@ async def generate_tts_edge(text: str, voice: str, output_file: str,
 def parallel_translate(segments: List[Dict], target_lang: str, translator_type: str,
                        ollama_model: str, max_workers: int = 4,
                        llm_model: Optional[str] = None,
-                       llm_api_key: Optional[str] = None) -> List[Dict]:
+                       llm_api_key: Optional[str] = None,
+                       source_lang: Optional[str] = None) -> List[Dict]:
     def translate_segment(seg_data):
         idx, seg = seg_data
         text = seg['text'].strip()
@@ -4176,7 +4310,8 @@ def parallel_translate(segments: List[Dict], target_lang: str, translator_type: 
             return idx, seg
         translated = translate_with_retry(text, target_lang, translator_type, ollama_model,
                                           llm_model=llm_model,
-                                          llm_api_key=llm_api_key)
+                                          llm_api_key=llm_api_key,
+                                          source_lang=source_lang)
         out = {'text': translated, 'start': seg['start'], 'end': seg['end']}
         if 'speaker' in seg:
             out['speaker'] = seg['speaker']
@@ -5582,6 +5717,8 @@ async def process_video(video_path: str, args, logger: Logger):
                         str(audio_clean), args.whisper_model, args.whisper_backend, d,
                         getattr(args, "source_lang", None)), logger)
             logger.info(f"🌍 Detected language: {detected_lang}")
+            # Kept for the translation, which a later run may resume without transcribing.
+            state.state["source_language"] = detected_lang or None
             with open(transcript_json, 'w', encoding='utf-8') as f:
                 json.dump(segments, f, ensure_ascii=False, indent=2)
             state.mark_completed('transcription', transcription_sig)
@@ -5654,6 +5791,10 @@ async def process_video(video_path: str, args, logger: Logger):
             translated_segments = json.load(f)
     else:
         _google_refusal(False)
+        # The video's language, as given or as transcription heard it, for the translators
+        # that otherwise guess it per line.
+        source_lang = (getattr(args, "source_lang", None)
+                       or state.state.get("source_language") or None)
         logger.info(f"[5/7] ({_elapsed()}) Translating to {args.target_lang} "
                     f"with {args.translator}...")
         if args.translator in LLM_PROVIDERS:
@@ -5678,11 +5819,23 @@ async def process_video(video_path: str, args, logger: Logger):
                 for seg, tt in zip(indexed, translated_texts)
             ]
             log_llm_usage_summary(args.translator, llm_model)
+        elif args.translator == "google":
+            indexed = [seg for seg in merged_segments if seg['text'].strip()]
+            texts = [seg['text'].strip() for seg in indexed]
+            logger.info(f"🌐 Google, from {google_source(source_lang)}: {len(texts)} lines in "
+                        f"{len(google_blocks(texts))} request(s)")
+            translated_texts = translate_google_lines(texts, args.target_lang, source_lang,
+                                                      args.ollama_model)
+            translated_segments = [
+                {'text': tt, 'start': seg['start'], 'end': seg['end'],
+                 **({'speaker': seg['speaker']} if 'speaker' in seg else {})}
+                for seg, tt in zip(indexed, translated_texts)
+            ]
         elif args.parallel and len(merged_segments) > 10:
             logger.info("🚀 Using parallel translation")
             translated_segments = parallel_translate(
                 merged_segments, args.target_lang, args.translator,
-                args.ollama_model, max_workers=args.workers
+                args.ollama_model, max_workers=args.workers, source_lang=source_lang
             )
         else:
             translated_segments = []
@@ -5691,7 +5844,8 @@ async def process_video(video_path: str, args, logger: Logger):
                 if not text:
                     continue
                 translated = translate_with_retry(text, args.target_lang,
-                                                  args.translator, args.ollama_model)
+                                                  args.translator, args.ollama_model,
+                                                  source_lang=source_lang)
                 translated_segments.append(
                     {'text': translated, 'start': seg['start'], 'end': seg['end'],
                      **({'speaker': seg['speaker']} if 'speaker' in seg else {})})

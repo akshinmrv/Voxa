@@ -72,6 +72,17 @@ Asılılığı olmayanlar: WP-02, WP-04, WP-05, WP-11, WP-12, WP-13, WP-14, WP-1
 - `--translator ollama` ilə `_line_shortener` `None` qaytarmır (test).
 - Canlı yoxlama: 2 dəqiqəlik videoda 1.10×-dən çox sürətləndirilən sətirlərin sayı əvvəlki ilə müqayisədə hesabatda göstərilir.
 
+**Vəziyyət (2026-12-18): kod və testlər görüldü, canlı yoxlama qismən.**
+- Mənbə dili: `--source-lang` və ya transkripsiyanın eşitdiyi dil (`state.json` → `source_language`, davam etdirilən
+  işdə də qalır) Google-a (`google_source`: `zh` → `zh-CN`, `he` → `iw`, tanımadığı kod → `auto`) və Ollama promptuna gedir.
+- Bloklar 25 sətir yox, 4 500 simvoldur (`google_blocks`), sətir sonu ilə ayrılır; sətir sayı uyğun gəlməyəndə blok
+  sətir-sətir soruşulur.
+- Gözləmə 1, 2 s (+ ≤0.5 s təsadüfi); Google rədd edəndə (`TooManyRequests`) bir daha soruşulmur, gözlənilmir.
+- Ollama qısaldıcıdır (`/api/chat`, `_ollama_chat`).
+- `tests/test_free_translation.py` (17). Canlı: Google bu IP-ni hələ də rədd edir — blok sorğusu bir dəfə getdi və
+  rədddən sonra Google bir daha soruşulmadı. Uğurlu blok tərcüməsi və Ollama qısaltması canlı yoxlanmadı (Google
+  limiti, Ollama quraşdırılmayıb); 2 dəqiqəlik müqayisə buna görə qalır.
+
 ---
 
 ## WP-04 · Disk idarəsi 🟠

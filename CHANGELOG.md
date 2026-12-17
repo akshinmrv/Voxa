@@ -18,6 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   said right, base flagged two and small none. A dry run names the model it chose.
 - A run without `--target_lang` says it dubs into Russian, the default it has always had; a
   later release will ask for the language.
+- **Google translates in blocks, from the video's language.** Up to 4,500 characters of
+  consecutive lines go in one request, so Google reads each line next to its neighbours and is
+  asked about twenty times less often; a block that doesn't come back line for line is asked
+  line by line. It is told the language `--source-lang` names or transcription heard (kept in
+  the work directory, so a resumed run knows it too) instead of guessing it per line, and so
+  is Ollama.
+- A translator that fails is asked again after a growing wait (1 s, then 2 s), and once
+  Google turns the network away it isn't asked again: the lines go to the fallback translator
+  at once.
+- **With `--translator ollama`, a line too long for its time is said in fewer words**, as it is
+  with the LLM translators, so a fully local dub keeps its sync too.
 
 ## [2.3.0] - 2026-12-18
 
