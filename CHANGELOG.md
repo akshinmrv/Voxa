@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `scripts/make_demo.py` makes Voxa's demo clip from scratch: our own script, slides drawn in
-  code and a synthetic narrator (Gemini TTS, or Edge with `--narrator edge`), plus a hand-made translation per language on the clip's
-  timings. Nothing in it is filmed or borrowed.
+  code and a synthetic narrator (Gemini TTS, or Edge with `--narrator edge`), plus a
+  hand-made translation per language on the clip's timings. Nothing in it is filmed or
+  borrowed.
 - `scripts/benchmark.py --translations DIR` voices the translations in `DIR` instead of
   translating, so the speech benchmark runs without a translation service.
 
@@ -24,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The earlier demo came from a third-party video; it is gone from the repository and its
   history.
 - `docs/BENCHMARK.md` is measured again on the new clip, with a `base` and a `large-v3` gate
-  side by side: Azerbaijani scores 0.59 with the first and 0.14 with the second, on the same
+  side by side: Azerbaijani scores 0.56 with the first and 0.14 with the second, on the same
   audio.
 
 ## [2.2.0] - 2026-12-12

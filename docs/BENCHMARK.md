@@ -18,53 +18,56 @@ those instead of translating, so the run needs no translation service and measur
 speech alone:
 
 ```bash
-pip install faster-whisper edge-tts                 # the gate ASR and the narrator
-python scripts/make_demo.py --out demo_build --narrator edge
+pip install faster-whisper                          # the gate ASR
+python scripts/make_demo.py --out demo_build        # Gemini narrates: needs GEMINI_API_KEY
 python scripts/benchmark.py \
     --video demo_build/original.mp4 --translations demo_build \
     --langs tr az fr ru es de --engines edge \
     --whisper-model small --gate-model large-v3
 ```
 
-Leave out `--translations` to translate with `--translator` (default `google`) instead. The
-runs share one working directory, so the clip is transcribed once and only the synthesis is
-repeated per language.
+Without a Gemini key, `--narrator edge` narrates with Edge instead; the clip is then a second
+longer and the numbers move by a few hundredths. Leave out `--translations` to translate with
+`--translator` (default `google`) instead. The runs share one working directory, so the clip
+is transcribed once and only the synthesis is repeated per language.
 
 ## Results
 
-**Source:** `original.mp4` from `scripts/make_demo.py --narrator edge`, 20.6 s of English, 4 lines.
+**Source:** `web/public/demo/original.mp4` from `scripts/make_demo.py` (narrated by Gemini 3.8
+Flash TTS), 19.4 s of English, 4 lines.
 **Transcription:** `small` · **Translation:** hand-made (`--translations`) · **Engine:** `edge` ·
 **Date:** 2026-12-17
 
 | Language | Gate `base`: flagged | Gate `base`: avg WER | Gate `large-v3`: flagged | Gate `large-v3`: avg WER |
 |---|---|---|---|---|
 | 🇫🇷 French (`fr`) | 0 / 4 | 0.01 | 0 / 4 | **0.00** |
+| 🇩🇪 German (`de`) | 0 / 4 | 0.15 | 0 / 4 | **0.04** |
 | 🇹🇷 Turkish (`tr`) | 0 / 4 | 0.18 | 0 / 4 | **0.05** |
-| 🇩🇪 German (`de`) | 0 / 4 | 0.15 | 0 / 4 | **0.07** |
-| 🇪🇸 Spanish (`es`) | 0 / 4 | 0.08 | 0 / 4 | **0.08** |
-| 🇦🇿 Azerbaijani (`az`) | **2 / 4** | **0.59** | 0 / 4 | **0.14** |
-| 🇷🇺 Russian (`ru`) | — | — | — | — |
+| 🇪🇸 Spanish (`es`) | 0 / 4 | 0.09 | 0 / 4 | **0.08** |
+| 🇷🇺 Russian (`ru`) | — | — | 0 / 4 | **0.08** |
+| 🇦🇿 Azerbaijani (`az`) | **2 / 4** | **0.56** | 0 / 4 | **0.14** |
 
-Russian isn't measured: on the day of the run Edge answered most requests for its Russian
-voices with no audio, and then all of them, even for lines it had voiced minutes earlier.
-Voxa did what it should, it kept the lines that worked and refused to make a dub with silent
-gaps, but there was no complete Russian dub to score.
+Russian has no `base` column: during that pass Edge answered the requests for its Russian
+voices with no audio. Voxa did what it should, it kept the lines that worked and refused to
+make a dub with silent gaps, but there was no complete dub to score. The `large-v3` pass ran
+later, when Edge voiced Russian again.
 
 ### What this shows
 
 **The gate model matters as much as the voice.** With a `base` gate the Azerbaijani dub looks
-broken, two of four lines flagged and a WER of 0.59. The same audio scored by `large-v3` is
+broken, two of four lines flagged and a WER of 0.56. The same audio scored by `large-v3` is
 at 0.14 with nothing flagged, and Whisper `turbo` writes it down almost word for word (the
 differences are spellings such as *mətin* for *mətn*). The voice was fine; the small model
 couldn't hear the language. `base` is a sound gate for well-resourced languages and a poor
 one for Azerbaijani, so use `small` or larger there before trusting a flag.
 
-With a strong gate the European languages and Turkish come back nearly intact (0.00–0.08)
+With a strong gate the European languages, Russian and Turkish come back nearly intact
+(0.00–0.08)
 and Azerbaijani is still the hardest, which is the ordering the pipeline is built to surface
 rather than hide.
 
-These numbers are for Voxa's default engine, `edge`, on the Edge-narrated clip. The clip in
-`web/public/demo/` is the Gemini-narrated one, and its dubs use Gemini 3.8 Flash TTS.
+These numbers are for Voxa's default engine, `edge`. The dubs in `web/public/demo/` were made
+with Gemini 3.8 Flash TTS instead, in the narrator's voice.
 
 ## Limitations — read before quoting these numbers
 

@@ -23,7 +23,7 @@ Asılılığı olmayanlar: WP-02, WP-04, WP-05, WP-11, WP-12, WP-13, WP-14, WP-1
 **Addımlar**
 1. ✅ (2026-12-17) `web/public/demo/*` və `docs/assets/voxa_drift.gif` HEAD-dən və bütün tarixçədən silindi,
    `docs/BENCHMARK.md` istinadı çıxarıldı.
-2. ✅ (2026-12-17) Öz demo videosu: `scripts/make_demo.py` (öz mətn, kodla çəkilən slaydlar, Edge səsi), 20.6 s, 4 sətir.
+2. ✅ (2026-12-17) Öz demo videosu: `scripts/make_demo.py` (öz mətn, kodla çəkilən slaydlar, Gemini səsi), 19.4 s, 4 sətir.
 3. ✅ Orijinal səs və az/tr/fr dublyajları Gemini 3.8 Flash TTS (`Charon` səsi) ilə edildi. Dublyajlar Voxa-nın konveyerindən
    `--openai-tts-base-url` və lokal adapter vasitəsilə keçdi, çünki Voxa-da hələ Gemini mühərriki yoxdur. Sürüşmə ≤4 ms. Sinxron müqayisə videosu yaradılmadı:
    sayt hazırda heç bir demo videoya link vermir, lazım olanda ayrıca iş kimi görülə bilər.

@@ -423,7 +423,7 @@ reqressiyası ancaq e2e ssenarisinə düşəndə tutulur.
 - `voxa.py:5864` `--gate-model` defoltu `"tiny"`-dir. Konsol `Ayarlar → Qabaqcıl → qualityGate` açılanda yalnız
   `--quality-gate` ötürür (`voxa_server.py:1291-1292`), yəni həmişə `tiny` işləyir.
 - Yeni demo klipdə (`docs/BENCHMARK.md`) eyni Azərbaycan dublyajı `base` yoxlama modeli ilə 4 sətirdən 2-ni
-  "səhv" işarələdi (WER 0.59). `large-v3` ilə 0 sətir işarələndi (WER 0.14), Whisper `turbo` isə mətni demək olar
+  "səhv" işarələdi (WER 0.56). `large-v3` ilə 0 sətir işarələndi (WER 0.14), Whisper `turbo` isə mətni demək olar
   ki, sözbəsöz yazdı. `tiny` `base`-dən də zəifdir.
 
 **Təsir.** Az resurslu dillərdə istifadəçi düzgün dublyaj üçün "yoxla" xəbərdarlığı alır və yoxlamaya inamını itirir.
