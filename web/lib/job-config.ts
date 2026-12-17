@@ -39,7 +39,8 @@ export function effectiveConfig(
       usableTts(settings?.defaultTts) ??
       options.ttsEngines.find((e) => e.available !== false)?.id ??
       "edge",
-    whisperModel: choice.whisperModel ?? "base",
+    whisperModel:
+      choice.whisperModel ?? settings?.defaultWhisperModel ?? options.defaultWhisperModel ?? "turbo",
     transcriber:
       options.gigaamAvailable &&
       (choice.transcriber ?? settings?.defaultTranscriber) === "gigaam"

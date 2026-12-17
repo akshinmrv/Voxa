@@ -665,7 +665,10 @@
         "tts": "Defolt səs mühərriki",
         "transcriber": "Defolt transkripsiya",
         "transcriberHint": "GigaAM bildiyi 21 dili, o cümlədən Azərbaycan dilini Whisper-dən xeyli dəqiq yazır; qalan dilləri Whisper yazır. Hər dublyajda Əlavə bölməsində yenə seçmək olar.",
-        "transcriberInstall": "GigaAM-ı defolt etmək üçün əvvəlcə onu Mühərriklər bölməsində quraşdırın."
+        "transcriberInstall": "GigaAM-ı defolt etmək üçün əvvəlcə onu Mühərriklər bölməsində quraşdırın.",
+        "whisperModel": "Whisper modeli",
+        "whisperModelHint": "Yeni dublyajın mətni yazdığı model. turbo onların ən dəqiqidir və noutbuk CPU-sunda small-dan cəmi 6% yavaşdır. base təxminən on dəfə sürətlidir, amma ingilis dilindən başqa dillərdə xeyli çox söz səhv yazır: Azərbaycan sözlərinin 76%-ni, turbo isə 22%-ni.",
+        "recommended": "tövsiyə olunur"
       },
       "keys": {
         "title": "API provayderləri",

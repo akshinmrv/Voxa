@@ -174,8 +174,11 @@ characters-per-second. `log_quality_report` summarises the job.
 
 Two things learned the hard way, both documented in the CLI help:
 
-- The `tiny` gate model **false-positives on low-resource languages**. The same Azerbaijani
-  audio scored 0.74 with `tiny` and 0.41 with `base`. Use `--gate-model base` there.
+- A small gate model **false-positives on low-resource languages**. The same Azerbaijani
+  audio scored 0.74 with `tiny` and 0.41 with `base`; four Azerbaijani lines said right scored
+  0.58 with `base`, two of them flagged, and 0.19 with `small`, none flagged. So
+  `--gate-model auto` (`gate_model_for`) listens with `base` where Whisper hears the language
+  well (`GATE_WELL_HEARD`) and with `small` elsewhere.
 - XTTS is **stochastic**, so a bad take is a dice roll rather than a defect. With the gate on,
   a flagged XTTS segment is re-synthesized up to `XTTS_REGEN_ATTEMPTS` times and the best take
   (`_score_better`: passes the gate > fewer failed checks > lower WER) is kept. Scoring happens

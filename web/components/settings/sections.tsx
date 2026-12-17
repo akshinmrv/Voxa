@@ -133,6 +133,26 @@ export function TranslationSection({ values, set, options, keys }: SectionProps)
           </Select>
         </Row>
         <Row
+          id="defaultWhisperModel"
+          htmlFor="defaultWhisperModel"
+          label={t("providers.whisperModel")}
+          hint={t("providers.whisperModelHint")}
+        >
+          <Select
+            id="defaultWhisperModel"
+            className={SELECT}
+            value={values.defaultWhisperModel}
+            onChange={(e) => set({ defaultWhisperModel: e.target.value })}
+          >
+            {options.whisperModels.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+                {m.id === options.defaultWhisperModel ? ` — ${t("providers.recommended")}` : ""}
+              </option>
+            ))}
+          </Select>
+        </Row>
+        <Row
           id="defaultTranslator"
           htmlFor="defaultTranslator"
           label={t("providers.translator")}

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The console transcribes with Whisper turbo, as the CLI always has, instead of base.** On
+  150 Azerbaijani sentences base got 76% of the words wrong, small 49% and turbo 22%, and on a
+  laptop CPU turbo took only 6% longer than small. Settings → Translation has a "Whisper model" row for a
+  quicker one; `voxa.DEFAULT_WHISPER_MODEL` is the one place the default is set.
+- **The quality gate listens with base for the languages Whisper hears well and with small
+  for the rest** (`--gate-model auto`, the new default, was `tiny`). On four Azerbaijani lines
+  said right, base flagged two and small none. A dry run names the model it chose.
+- A run without `--target_lang` says it dubs into Russian, the default it has always had; a
+  later release will ask for the language.
+
 ## [2.3.0] - 2026-12-18
 
 ### Added

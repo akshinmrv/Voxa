@@ -665,7 +665,10 @@
         "tts": "Default speech engine",
         "transcriber": "Default transcription",
         "transcriberHint": "GigaAM transcribes the 21 languages it knows, Azerbaijani among them, far more accurately than Whisper; Whisper transcribes the rest. A dub can still choose under More.",
-        "transcriberInstall": "To make GigaAM the default, install it under Engines first."
+        "transcriberInstall": "To make GigaAM the default, install it under Engines first.",
+        "whisperModel": "Whisper model",
+        "whisperModelHint": "The model a new dub transcribes with. turbo is the most accurate of them, and on a laptop CPU barely slower than small; base is about ten times quicker but gets far more words wrong outside English (76% of Azerbaijani words, where turbo gets 22%).",
+        "recommended": "recommended"
       },
       "keys": {
         "title": "API providers",

@@ -60,6 +60,8 @@ export type VoxaOptions = {
   translators: EngineOption[];
   ttsEngines: EngineOption[];
   whisperModels: WhisperModel[];
+  /** What a dub transcribes with unless Settings or the Studio says otherwise. */
+  defaultWhisperModel?: string;
   openaiTtsModels: WhisperModel[];
   openaiVoices: WhisperModel[];
   geminiTtsModels?: WhisperModel[];
@@ -203,6 +205,8 @@ export type VoxaSettings = {
   defaultTts: string;
   /** Who transcribes a new dub: Whisper, or GigaAM where it knows the language. */
   defaultTranscriber?: "whisper" | "gigaam";
+  /** The Whisper model a new dub transcribes with. */
+  defaultWhisperModel?: string;
   providers: Record<string, ProviderSettings>;
   translation: { prompt: string | null; fallback: string | null };
   speech: { instructions: string | null; presets: string[] };
@@ -226,6 +230,7 @@ export type SettingsPatch = {
   defaultTranslator?: string;
   defaultTts?: string;
   defaultTranscriber?: "whisper" | "gigaam";
+  defaultWhisperModel?: string;
   providers?: Record<string, ProviderSettings>;
   translation?: { prompt?: string | null; fallback?: string | null };
   speech?: { instructions?: string | null; presets?: string[] };

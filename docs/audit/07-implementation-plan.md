@@ -50,6 +50,15 @@ Asılılığı olmayanlar: WP-02, WP-04, WP-05, WP-11, WP-12, WP-13, WP-14, WP-1
 - 3 dildə tərcümə açarları `check:messages`-dan keçir.
 - CHANGELOG `[Unreleased] Changed` bölməsində qeyd olunur.
 
+**Vəziyyət (2026-12-18): görüldü, bir meyar ölçməyə görə dəyişdi.**
+- Cihaza görə seçim edilmədi. 150 FLEURS az cümləsində CPU-da `small` WER 49.4% / 2509 s, `turbo` 21.6% / 2657 s,
+  `base` 76.4% / 257 s verdi: `turbo` cəmi 6% yavaşdır, iki dəfədən çox dəqiqdir. Ona görə defolt hər yerdə `turbo`-dur
+  (`voxa.DEFAULT_WHISPER_MODEL`), sürət istəyən Ayarlarda `base` seçir.
+- Ayarlarda seçilən modelin Studio-ya keçməsi e2e testlə yox, brauzerdə canlı yoxlandı.
+- AI-06: `--gate-model auto` (`gate_model_for`) — yaxşı eşidilən dillər üçün `base`, qalanları üçün `small`.
+- UX-02: `--target_lang` verilməyəndə xəbərdarlıq; məcburi etmək 3.0-a qalır.
+- Testlər: `tests/test_defaults.py` (16).
+
 ---
 
 ## WP-03 · Pulsuz tərcümə yolunun gücləndirilməsi 🟠

@@ -4540,6 +4540,27 @@ def _silence_ratio(data, thresh: float = 1e-3) -> float:
     return float(np.mean(np.abs(data) < thresh)) if len(data) else 1.0
 
 
+# The Whisper model a dub transcribes with unless told otherwise, in the CLI and the console.
+# On 150 FLEURS sentences in Azerbaijani on a laptop CPU, turbo took 6% longer than small and
+# got 22% of the words wrong, where small got 49% and base, ten times quicker, 76%.
+DEFAULT_WHISPER_MODEL = "turbo"
+
+# The quality gate listens back with base for the languages Whisper hears well, and with small
+# for the rest: on Azerbaijani, base flagged two of four lines that were said right (WER 0.58),
+# where small flagged none (0.19), at under three times the time. --gate-model picks one itself.
+GATE_WELL_HEARD = frozenset({"ca", "de", "en", "es", "fr", "id", "it", "ja", "ko", "nl", "pl",
+                             "pt", "ru", "sv", "tr", "uk", "zh"})
+
+
+def gate_model_for(target_lang: Optional[str], choice: Optional[str]) -> str:
+    """The model the quality gate listens with: the one chosen, or for "auto" (and none) base
+    where Whisper hears the language well and small elsewhere. Pure."""
+    if choice and choice != "auto":
+        return choice
+    base = (target_lang or "").lower().split("-")[0]
+    return "base" if base in GATE_WELL_HEARD else "small"
+
+
 def _get_gate_asr(model_name: str = "tiny"):
     """Load a faster-whisper model once for the round-trip check (None if absent).
     A bigger model gives reliable WER for low-resource languages (tiny mis-transcribes
@@ -6006,12 +6027,14 @@ Examples:
                              "(URLs need the optional 'url' extra: pip install 'voxa-dub[url]')")
     parser.add_argument("--version", action="version", version=f"voxa {__version__}",
                         help="Show the version and exit")
-    parser.add_argument("--target_lang", default="ru", help="Target language code (default: ru)")
+    parser.add_argument("--target_lang", default=None,
+                        help="Target language code, e.g. az or en. Without it Voxa dubs into "
+                             "Russian, which it warns about; a later release will ask for it")
     parser.add_argument("--output-dir", help="Output directory (default: current directory)")
 
-    parser.add_argument("--whisper_model", default="turbo",
+    parser.add_argument("--whisper_model", default=DEFAULT_WHISPER_MODEL,
                         choices=["tiny", "base", "small", "medium", "large", "turbo"],
-                        help="Whisper model size (default: turbo)")
+                        help=f"Whisper model size (default: {DEFAULT_WHISPER_MODEL})")
     parser.add_argument("--whisper-backend", choices=["openai", "faster", "gigaam"],
                         default="openai",
                         help="Transcription engine: openai (openai-whisper, default), "
@@ -6030,9 +6053,10 @@ Examples:
     parser.add_argument("--quality-gate", action="store_true",
                         help="Score each synthesized segment (ASR round-trip via faster-whisper "
                              "+ artifact/pacing checks) and log a per-job quality report")
-    parser.add_argument("--gate-model", default="tiny",
+    parser.add_argument("--gate-model", default="auto",
                         help="faster-whisper model for the quality gate's ASR round-trip "
-                             "(default: tiny; use base/small/medium for low-resource languages)")
+                             "(default: auto, which is base for languages Whisper hears well "
+                             "and small for the rest; or tiny, base, small, medium, large-v3)")
 
     parser.add_argument("--translator", choices=["google", "ollama"] + sorted(LLM_PROVIDERS),
                         default="google", help="Translation service (default: google)")
@@ -6238,6 +6262,11 @@ Examples:
         known = {a.dest for a in parser._actions}
         parser.set_defaults(**{k: v for k, v in cfg.items() if k in known})
     args = parser.parse_args()
+    if not args.target_lang:
+        print("⚠️  No --target_lang given, so this dubs into Russian (ru). Name the language, "
+              "e.g. --target_lang az: a later release will ask for it.", file=sys.stderr)
+        args.target_lang = "ru"
+    args.gate_model = gate_model_for(args.target_lang, args.gate_model)
 
     # Merge any operator-supplied prices (a JSON string on the CLI, or an object from --config)
     # so the usage summary can estimate translation cost for the models they actually use.

@@ -70,6 +70,12 @@ const FIELDS: { id: string; section: SectionId; label: string; hint?: string }[]
     hint: "providers.transcriberHint",
   },
   {
+    id: "defaultWhisperModel",
+    section: "translation",
+    label: "providers.whisperModel",
+    hint: "providers.whisperModelHint",
+  },
+  {
     id: "defaultTranslator",
     section: "translation",
     label: "providers.translator",

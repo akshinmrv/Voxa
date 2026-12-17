@@ -665,7 +665,10 @@
         "tts": "Varsayılan konuşma motoru",
         "transcriber": "Varsayılan transkripsiyon",
         "transcriberHint": "GigaAM bildiği 21 dili, aralarında Azerbaycancayı, Whisper'dan çok daha doğru yazar; kalan dilleri Whisper yazar. Her dublajda Diğer bölümünden yine seçilebilir.",
-        "transcriberInstall": "GigaAM'ı varsayılan yapmak için önce Motorlar sayfasından kur."
+        "transcriberInstall": "GigaAM'ı varsayılan yapmak için önce Motorlar sayfasından kur.",
+        "whisperModel": "Whisper modeli",
+        "whisperModelHint": "Yeni bir dublajın konuşmayı yazıya dökerken kullandığı model. turbo aralarında en doğru olanı ve dizüstü bilgisayar CPU'sunda small'dan yalnızca %6 daha yavaş. base yaklaşık on kat daha hızlı ama İngilizce dışında çok daha fazla kelimeyi yanlış yazıyor: Azerbaycanca kelimelerin %76'sını, turbo ise %22'sini.",
+        "recommended": "önerilen"
       },
       "keys": {
         "title": "API sağlayıcıları",

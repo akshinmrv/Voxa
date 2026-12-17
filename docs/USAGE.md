@@ -127,11 +127,13 @@ So measure it on your own material. `--quality-gate` transcribes every synthesiz
 with a second Whisper and scores it:
 
 ```bash
-voxa clip.mp4 --target_lang az --tts edge --quality-gate --gate-model base
+voxa clip.mp4 --target_lang az --tts edge --quality-gate
 ```
 
-For a language with little training data, use `--gate-model base` or larger. `tiny` misreads a
-perfectly good voice and reports it worse than it is. One proper noun in a short clip can also
+The gate listens with `base` for the languages Whisper hears well and with `small` for the
+rest, Azerbaijani among them: on four lines said right, `base` flagged two (WER 0.58) and
+`small` none (0.19). `--gate-model` picks another; a model too small for the language misreads
+a perfectly good voice and reports it worse than it is. One proper noun in a short clip can also
 move the average a lot, so read any number, ours included, next to the clip it came from.
 [BENCHMARK.md](BENCHMARK.md) has a script to reproduce this and a run across six languages.
 

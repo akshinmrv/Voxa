@@ -68,6 +68,7 @@ import voxa_engines
 # --------------------------------------------------------------------------- #
 
 WHISPER_MODELS = ["tiny", "base", "small", "medium", "large", "turbo"]
+WhisperModelName = Literal["tiny", "base", "small", "medium", "large", "turbo"]
 
 # OpenAI TTS model/voice choices offered when the OpenAI engine is selected.
 OPENAI_TTS_MODELS = ["gpt-4o-mini-tts", "tts-1", "tts-1-hd"]
@@ -152,6 +153,8 @@ def build_options() -> dict:
         "translators": translators,
         "ttsEngines": tts_engines,
         "whisperModels": [{"id": m, "label": m} for m in WHISPER_MODELS],
+        # What a dub transcribes with unless Settings or the Studio says otherwise.
+        "defaultWhisperModel": voxa.DEFAULT_WHISPER_MODEL,
         "openaiTtsModels": [{"id": m, "label": m} for m in OPENAI_TTS_MODELS],
         "openaiVoices": [{"id": v, "label": v} for v in OPENAI_VOICES],
         "geminiTtsModels": [{"id": m, "label": m} for m in GEMINI_TTS_MODELS],
@@ -217,7 +220,7 @@ class JobConfigModel(BaseModel):
     targetLang: str
     translator: str
     tts: str
-    whisperModel: str = "base"
+    whisperModel: WhisperModelName = voxa.DEFAULT_WHISPER_MODEL
     # Who transcribes: Whisper, or GigaAM where it knows the language (voxa --whisper-backend).
     transcriber: Literal["whisper", "gigaam"] = "whisper"
     # The video's language (voxa --source-lang); None lets Whisper guess it.
@@ -837,6 +840,8 @@ def default_settings() -> dict:
         "defaultTts": "edge",
         # Who transcribes a new dub: "whisper", or "gigaam" where it knows the language.
         "defaultTranscriber": "whisper",
+        # The Whisper model a new dub transcribes with.
+        "defaultWhisperModel": voxa.DEFAULT_WHISPER_MODEL,
         # Per-LLM-provider default translation model (None = the engine's built-in default).
         "providers": {pid: {"model": None} for pid in voxa.LLM_PROVIDERS},
         "translation": {"prompt": None, "fallback": None},
@@ -1256,6 +1261,7 @@ class SettingsPatch(BaseModel):
     defaultTranslator: Optional[str] = None
     defaultTts: Optional[str] = None
     defaultTranscriber: Optional[Literal["whisper", "gigaam"]] = None
+    defaultWhisperModel: Optional[WhisperModelName] = None
     providers: Optional[dict] = None
     translation: Optional[dict] = None
     speech: Optional[dict] = None
