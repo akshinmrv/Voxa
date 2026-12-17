@@ -112,6 +112,7 @@ _TTS_META = {
     "chatterbox": {"label": "Chatterbox", "description": "Voice cloning in 23 languages",
                    "requiresVoiceSample": True},
     "edge": {"label": "Edge", "description": "Cloud, many natural voices"},
+    "gemini": {"label": "Gemini", "description": "Google's voices in over 100 languages"},
     "openai": {"label": "OpenAI", "description": "Cloud or self-hosted endpoint"},
     "piper": {"label": "Piper", "description": "Fully offline neural TTS", "offline": True},
     "voxcpm": {"label": "VoxCPM2", "description": "Voice cloning in 30 languages, made for a GPU",

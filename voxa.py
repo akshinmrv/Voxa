@@ -5,15 +5,17 @@ Voxa — Professional Video Translation and Dubbing
 Pipeline: extract audio -> Whisper transcription -> translate -> TTS -> mux.
 Translation: Google, Ollama, or an LLM provider (OpenAI / Anthropic) with
 context-aware batch translation. TTS: Edge (online), OpenAI (instructable),
-Piper (offline), or XTTS (voice cloning). Transcription backends: openai-whisper
+Gemini (online), Piper (offline), or XTTS (voice cloning). Transcription backends: openai-whisper
 or faster-whisper.
 """
 import argparse
 import asyncio
+import base64
 import contextlib
 import functools
 import hashlib
 import inspect
+import io
 import json
 import logging
 import math
@@ -27,6 +29,7 @@ import sysconfig
 import threading
 import time
 import urllib.request
+import wave
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1090,6 +1093,155 @@ async def generate_openai_tts(subs, client, voice: str, model: str, instructions
         desc="OpenAI TTS", unit="phrase",
         quality_gate=quality_gate, asr_model=asr_model, gate_lang=lang_code,
         media_ms=media_ms, concurrency=concurrency, enable_stretch=enable_stretch)
+
+
+# ── Gemini TTS ──
+# Google's speech models, through the Gemini API's generateContent with an AUDIO response. No
+# SDK: one HTTPS call per line with requests, which Voxa already depends on.
+GEMINI_TTS_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+DEFAULT_GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
+DEFAULT_GEMINI_VOICE = "Charon"
+# The prebuilt voices (speechConfig's voiceName), with the character Google gives each. Each
+# speaks every language the model does.
+GEMINI_VOICES = {
+    "Achernar": "soft", "Achird": "friendly", "Algenib": "gravelly", "Algieba": "smooth",
+    "Alnilam": "firm", "Aoede": "breezy", "Autonoe": "bright", "Callirrhoe": "easy-going",
+    "Charon": "informative", "Despina": "smooth", "Enceladus": "breathy", "Erinome": "clear",
+    "Fenrir": "excitable", "Gacrux": "mature", "Iapetus": "clear", "Kore": "firm",
+    "Laomedeia": "upbeat", "Leda": "youthful", "Orus": "firm", "Puck": "upbeat",
+    "Pulcherrima": "forward", "Rasalgethi": "informative", "Sadachbia": "lively",
+    "Sadaltager": "knowledgeable", "Schedar": "even", "Sulafat": "warm", "Umbriel": "easy-going",
+    "Vindemiatrix": "gentle", "Zephyr": "bright", "Zubenelgenubi": "casual",
+}
+GEMINI_TTS_TRIES = 6          # requests per line before a busy or failing API stops it
+GEMINI_MAX_WAIT_S = 60.0      # the longest Voxa waits when the API asks it to retry later
+GEMINI_SAMPLE_RATE = 24000    # what Gemini's speech models return
+
+
+def gemini_api_key() -> Optional[str]:
+    """The key Gemini speech uses: GEMINI_API_KEY, or GOOGLE_API_KEY as Google's own tools
+    also read it."""
+    return os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or None
+
+
+def _gemini_retry_delay(error: Dict, attempt: int) -> float:
+    """How long to wait before asking again: the RetryInfo delay the API sent with a 429
+    ("42s"), else a doubling backoff, at most GEMINI_MAX_WAIT_S. Pure."""
+    for detail in (error or {}).get("details", []) or []:
+        if str(detail.get("@type", "")).endswith("RetryInfo"):
+            match = re.fullmatch(r"\s*([\d.]+)s\s*", str(detail.get("retryDelay", "")))
+            if match:
+                return min(GEMINI_MAX_WAIT_S, float(match.group(1)) + 1.0)
+    return min(GEMINI_MAX_WAIT_S, 2.0 * (2 ** attempt))
+
+
+def _gemini_wav(part: Dict) -> bytes:
+    """The audio of a response part as WAV bytes. Gemini sends a WAV file, or raw 16-bit PCM
+    ("audio/L16;codec=pcm;rate=24000"), which gets a header here. Pure."""
+    audio = base64.b64decode(part.get("data") or b"")
+    mime = str(part.get("mimeType", "")).lower()
+    if "wav" in mime or audio[:4] == b"RIFF":
+        return audio
+    match = re.search(r"rate=(\d+)", mime)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(int(match.group(1)) if match else GEMINI_SAMPLE_RATE)
+        w.writeframes(audio)
+    return out.getvalue()
+
+
+def gemini_speak(text: str, voice: str, model: str, language: Optional[str], key: str, *,
+                 timeout: float = 120.0, sleep: Callable[[float], None] = time.sleep) -> bytes:
+    """`text` spoken by Gemini as WAV bytes, or b"" when it answered without audio (the line
+    is then voiced again by the timeline). A busy API (429, 5xx) or a dropped connection is
+    asked again, after the delay it names; a refusal it won't change its mind on (a bad key,
+    an unknown voice) raises TTSError at once. The key goes in a header, never in a message."""
+    speech: Dict = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}
+    if language:
+        speech["languageCode"] = language
+    body = {"contents": [{"parts": [{"text": text}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": speech}}
+    url = GEMINI_TTS_URL.format(model=model)
+    last = ""
+    for attempt in range(GEMINI_TTS_TRIES):
+        try:
+            resp = requests.post(url, json=body, timeout=timeout,
+                                 headers={"x-goog-api-key": key})
+        except requests.RequestException as e:
+            last = f"{type(e).__name__}"
+            sleep(_gemini_retry_delay({}, attempt))
+            continue
+        try:
+            data = resp.json()
+        except ValueError:
+            data = {}
+        if resp.status_code == 200:
+            for part in (((data.get("candidates") or [{}])[0].get("content") or {})
+                         .get("parts") or []):
+                if part.get("inlineData", {}).get("data"):
+                    return _gemini_wav(part["inlineData"])
+            return b""
+        error = data.get("error") or {}
+        message = str(error.get("message") or resp.reason or "")[:300]
+        if resp.status_code in (429, 500, 502, 503, 504):
+            last = f"{resp.status_code} {message}"
+            sleep(_gemini_retry_delay(error, attempt))
+            continue
+        raise TTSError(f"Gemini TTS refused the request ({resp.status_code}): {message}")
+    raise TTSError(f"Gemini TTS didn't answer after {GEMINI_TTS_TRIES} tries ({last}). A key "
+                   f"on the free tier allows only a few requests a minute; --tts-workers 1 "
+                   f"asks more slowly")
+
+
+async def _tts_gemini(subs, args, work_dir, video_path, gate_asr, logger):
+    key = gemini_api_key()
+    if not key:
+        raise TTSError("Gemini TTS needs an API key: set GEMINI_API_KEY "
+                       "(make one at aistudio.google.com/apikey)")
+    model = getattr(args, "gemini_tts_model", None) or DEFAULT_GEMINI_TTS_MODEL
+    voice = getattr(args, "gemini_voice", None) or DEFAULT_GEMINI_VOICE
+    language = args.target_lang
+    logger.info(f"🎙️  Gemini TTS: {model} / voice '{voice}', language {language}")
+    speaker_voices = None
+    if getattr(args, "diarize", False):
+        configured = _parse_speaker_voices(getattr(args, "speaker_voices", None))
+        pool = [voice] + [v for v in GEMINI_VOICES if v != voice]
+        speaker_voices = _resolve_speaker_voices([s.speaker for s in subs], pool, configured)
+        if speaker_voices:
+            logger.info(f"🗣️  Per-speaker voices: "
+                        f"{', '.join(f'{k}→{v}' for k, v in speaker_voices.items())}")
+    concat_list, temp_files = [], []
+
+    def _render(i, text, final_file, target_duration):
+        raw_file = work_dir / f"gtts_raw_{i}.wav"
+        seg_voice = voice
+        if speaker_voices:
+            seg_voice = speaker_voices.get(getattr(subs[i], "speaker", None), voice)
+        audio = gemini_speak(text, seg_voice, model, language, key)
+        _record_tts_usage(len(text))
+        if not audio:
+            _LOG.warning(f"Gemini TTS answered segment {i} without audio: {text[:40]}")
+            return False
+        raw_file.write_bytes(audio)
+        if not _has_content(raw_file, 1000):
+            return False
+        temp_files.append(str(raw_file))
+        return _prepare_clip(raw_file, final_file, GEMINI_SAMPLE_RATE)
+
+    await synthesize_timeline(
+        subs, engine="gemini", prefix="gtts", sample_rate=GEMINI_SAMPLE_RATE,
+        work_dir=work_dir, concat_list=concat_list, temp_files=temp_files, render=_render,
+        text_of=lambda s: normalize_tts_text(s.text), desc="Gemini TTS", unit="phrase",
+        quality_gate=args.quality_gate, asr_model=gate_asr,
+        gate_lang=language[:2].lower(), media_ms=_media_ms(video_path),
+        concurrency=max(1, getattr(args, "tts_workers", 4)),
+        enable_stretch=not args.no_stretch)
+    log_tts_usage_summary(model, getattr(args, "tts_price", None), engine="Gemini TTS")
+    return concat_list, temp_files
+
+
 # ─────────────────────────────────────────────
 #  Existing code below — unchanged
 # ─────────────────────────────────────────────
@@ -1271,6 +1423,10 @@ def _stage_own_params(stage: str, args) -> Dict:
             params["speaker_voices"] = args.speaker_voices
         if getattr(args, "edge_voice", None):
             params["edge_voice"] = args.edge_voice
+        # Only for Gemini runs, so the other engines' runs keep their exact signatures.
+        if args.tts == "gemini":
+            params["gemini_voice"] = getattr(args, "gemini_voice", None)
+            params["gemini_tts_model"] = getattr(args, "gemini_tts_model", None)
         return params
     return {}
 
@@ -1286,8 +1442,8 @@ def stage_signature(stage: str, args) -> str:
 # Files produced by the synthesis stage. When synthesis is rerun with changed parameters,
 # these are cleared first — otherwise synthesize_timeline's per-segment cache (keyed only
 # by engine prefix and index, not by language) would reuse the previous run's clips.
-_SYNTHESIS_ARTIFACT_GLOBS = ["edge_*", "otts_*", "xtts_*", "piper_*", "cbx_*", "vcpm_*",
-                             "fill_*"]
+_SYNTHESIS_ARTIFACT_GLOBS = ["edge_*", "otts_*", "gtts_*", "xtts_*", "piper_*", "cbx_*",
+                             "vcpm_*", "fill_*"]
 _SYNTHESIS_ARTIFACT_FILES = ["voiceover.wav", "voiceover_normalized.wav",
                              "deliveries.json", "concat_list.txt", "synthesized_lines.json"]
 
@@ -1392,6 +1548,8 @@ def plan_blockers(args) -> List[str]:
         if not (getattr(args, "openai_api_key", None) or os.environ.get("OPENAI_API_KEY")):
             problems.append("no API key for OpenAI speech — set OPENAI_API_KEY, or point "
                             "--openai-tts-base-url at a compatible server")
+    if args.tts == "gemini" and not gemini_api_key():
+        problems.append("no API key for Gemini speech — set GEMINI_API_KEY")
     sample = getattr(args, "voice_sample", None)
     if args.tts in CLONING_TTS and sample and not Path(sample).exists():
         problems.append(f"voice sample not found: {sample}")
@@ -1471,6 +1629,8 @@ def build_run_plan(video_name: str, args, *, work_dir: Path, output_file: Path,
         speak = args.tts
         if args.tts == "openai":
             speak += f" {args.openai_tts_model} / voice {args.openai_voice}"
+        elif args.tts == "gemini":
+            speak += f" {args.gemini_tts_model} / voice {args.gemini_voice}"
         elif args.tts in CLONING_TTS:
             speak += f"  (voice sample: {args.voice_sample or 'auto-extracted from the video'})"
         piper_voice = _piper_voice(args.target_lang) if args.tts == "piper" else None
@@ -1798,8 +1958,9 @@ def _piper_installed() -> List[str]:
 async def voice_catalogue(engine: str, lang: str) -> List[Dict]:
     """The voices `engine` offers for `lang`, to choose from: each with the id --edge-voice and
     --speaker-voices take, a label and what is known of it. Edge's come from Microsoft's list;
-    Piper's are the voice Voxa maps to the language and the models in ~/.piper_models for it.
-    Other engines have no list (OpenAI's voices are fixed; the cloning engines copy a voice)."""
+    Piper's are the voice Voxa maps to the language and the models in ~/.piper_models for it;
+    Gemini's are its prebuilt voices, each of which speaks every language. Other engines have
+    no list (OpenAI's voices are fixed; the cloning engines copy a voice)."""
     base = lang.lower().split("-")[0]
     if engine == "edge":
         voices = [{"id": v["ShortName"],
@@ -1819,6 +1980,10 @@ async def voice_catalogue(engine: str, lang: str) -> List[Dict]:
         return [{"id": m, "label": m.split("-")[1] if m.count("-") >= 2 else m,
                  "locale": m.split("-")[0].replace("_", "-"), "installed": m in installed}
                 for m in ids]
+    if engine == "gemini":
+        # Each of Gemini's voices speaks every language the model does.
+        return [{"id": name, "label": name, "style": style}
+                for name, style in sorted(GEMINI_VOICES.items())]
     return []
 
 
@@ -2553,7 +2718,8 @@ def log_llm_usage_summary(provider: str, model: str):
                  f"(input {u['input_tokens']}, output {u['output_tokens']}){cost_str}")
 
 
-# Characters sent to OpenAI TTS this run (the free engines cost nothing, so only this is tracked).
+# Characters sent to a paid speech engine this run, OpenAI's or Gemini's (the free engines
+# cost nothing, so only these are tracked).
 _tts_usage: Dict[str, int] = {"calls": 0, "chars": 0}
 
 
@@ -2562,9 +2728,11 @@ def _record_tts_usage(chars: int):
     _tts_usage["chars"] += chars or 0
 
 
-def log_tts_usage_summary(model: str, price_per_million: Optional[float]):
-    """Report OpenAI TTS characters spoken and, when --tts-price is set, an estimated cost.
-    Priced per 1M characters, since TTS list prices change and vary by model/plan."""
+def log_tts_usage_summary(model: str, price_per_million: Optional[float],
+                          engine: str = "OpenAI TTS"):
+    """Report the characters a paid speech engine (OpenAI, Gemini) spoke and, when --tts-price
+    is set, an estimated cost. Priced per 1M characters, since TTS list prices change and vary
+    by model/plan."""
     if _tts_usage["calls"] == 0:
         return
     chars = _tts_usage["chars"]
@@ -2572,7 +2740,7 @@ def log_tts_usage_summary(model: str, price_per_million: Optional[float]):
         cost_str = f", est. cost ${(chars / 1e6) * price_per_million:.4f}"
     else:
         cost_str = " (set --tts-price for a cost estimate)"
-    _LOG.info(f"💰 OpenAI TTS ({model}): {_tts_usage['calls']} calls, {chars} characters{cost_str}")
+    _LOG.info(f"💰 {engine} ({model}): {_tts_usage['calls']} calls, {chars} characters{cost_str}")
 
 
 # ── OpenAI request helper: param degradation + exponential backoff ──
@@ -4969,6 +5137,7 @@ TTS_PROVIDERS: Dict[str, Dict] = {
     "piper":  {"synthesize": _tts_piper},
     "xtts":   {"synthesize": _tts_xtts},
     "openai": {"synthesize": _tts_openai},
+    "gemini": {"synthesize": _tts_gemini},
     "voxcpm": {"synthesize": _tts_voxcpm},
 }
 
@@ -5906,7 +6075,8 @@ Examples:
                              "an NVIDIA GPU; `voxa engines install voxcpm`), "
                              "xtts (cloning, non-commercial), openai (multilingual, "
                              "instructable — best for languages the cloning engines can't do, "
-                             "e.g. az)")
+                             "e.g. az), gemini (Gemini TTS: over 100 languages, 30 voices, "
+                             "needs GEMINI_API_KEY)")
     parser.add_argument("--openai-voice", default="alloy",
                         help="OpenAI TTS voice (alloy, echo, fable, onyx, nova, shimmer, "
                              "ash, ballad, coral, sage, verse)")
@@ -5927,6 +6097,12 @@ Examples:
                              "documentary tone'). Voxa always appends a locked timing guard "
                              "(steady pace, no added pauses), so an expressive style changes "
                              "delivery without breaking dub sync.")
+    parser.add_argument("--gemini-voice", default=DEFAULT_GEMINI_VOICE, metavar="NAME",
+                        help=f"Voice for --tts gemini (default: {DEFAULT_GEMINI_VOICE}); "
+                             f"`voxa voices --engine gemini` lists them")
+    parser.add_argument("--gemini-tts-model", default=DEFAULT_GEMINI_TTS_MODEL, metavar="MODEL",
+                        help=f"Model for --tts gemini (default: {DEFAULT_GEMINI_TTS_MODEL}). "
+                             f"The key is read from GEMINI_API_KEY")
     parser.add_argument("--voice-sample", type=str, default=None,
                         help="Path to the reference WAV a cloning engine (xtts, chatterbox, "
                              "voxcpm) copies the voice from (optional, auto-extracted from "
@@ -6098,6 +6274,11 @@ Examples:
         print("❌ OpenAI TTS selected but no API key found.\n"
               "   Set OPENAI_API_KEY or pass --openai_api_key,\n"
               "   or point --openai-tts-base-url at a compatible server (no key needed).")
+        return 1
+
+    if args.tts == "gemini" and not args.dry_run and not gemini_api_key():
+        print("❌ Gemini TTS selected but no API key found.\n"
+              "   Set GEMINI_API_KEY (make one at aistudio.google.com/apikey).")
         return 1
 
     # Chatterbox and VoxCPM2 run in environments of their own: check the engine is installed
@@ -6643,6 +6824,13 @@ def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]
     else:
         add("Speech", "OpenAI", "off", "OPENAI_API_KEY isn't set",
             "set OPENAI_API_KEY, or point --openai-tts-base-url at a self-hosted server")
+    if gemini_api_key():
+        named = "GEMINI_API_KEY" if os.environ.get("GEMINI_API_KEY") else "GOOGLE_API_KEY"
+        add("Speech", "Gemini", "ok", f"{named} is set")
+    else:
+        add("Speech", "Gemini", "off", "GEMINI_API_KEY isn't set",
+            "pass it to the container:  docker run -e GEMINI_API_KEY=..." if _in_container()
+            else "make a key at aistudio.google.com/apikey and set GEMINI_API_KEY")
     piper = _find_piper()
     if piper:
         add("Speech", "Piper", "ok", f"offline; voices download on first use  ({piper})")
@@ -6799,10 +6987,11 @@ def voices_cli(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="voxa voices",
         description="The voices to choose from for a language: Edge's (--edge-voice, "
-                    "--speaker-voices) and Piper's (--speaker-voices).")
+                    "--speaker-voices), Piper's (--speaker-voices) and Gemini's "
+                    "(--gemini-voice, --speaker-voices).")
     parser.add_argument("--lang", required=True, help="Target language, e.g. az or en")
-    parser.add_argument("--engine", choices=["edge", "piper"], action="append",
-                        help="Only this engine's (default: both)")
+    parser.add_argument("--engine", choices=["edge", "piper", "gemini"], action="append",
+                        help="Only this engine's (default: all three)")
     parser.add_argument("--json", action="store_true", help="Print them as JSON")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -6811,7 +7000,7 @@ def voices_cli(argv: Sequence[str]) -> int:
         except (AttributeError, ValueError):
             pass
     found, failed = {}, False
-    for engine in args.engine or ["edge", "piper"]:
+    for engine in args.engine or ["edge", "piper", "gemini"]:
         try:
             found[engine] = asyncio.run(voice_catalogue(engine, args.lang))
         except Exception as e:
@@ -6823,7 +7012,8 @@ def voices_cli(argv: Sequence[str]) -> int:
     for engine, voices in found.items():
         print(f"{engine.capitalize()} ({args.lang}): " + ("" if voices else "none"))
         for v in voices:
-            notes = [v.get("gender") or "", "styles" if v.get("styles") else "",
+            notes = [v.get("gender") or "", v.get("style") or "",
+                     "styles" if v.get("styles") else "",
                      "" if v.get("installed", True) else "downloads on first use"]
             print(f"  {v['id']:<34}{', '.join(n for n in notes if n)}")
     return 1 if failed else 0

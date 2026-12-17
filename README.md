@@ -147,7 +147,7 @@ configuration and costs.
 |---|---|---|
 | Transcription | Whisper | faster-whisper, 2 to 4 times quicker; GigaAM, which got 6.7% of Azerbaijani words wrong where Whisper large-v3 got 21%, in 21 languages |
 | Translation | Google | OpenAI, Anthropic, OpenRouter, Ollama (local) |
-| Speech | Microsoft Edge voices | OpenAI, Piper (offline), any server with OpenAI's speech API |
+| Speech | Microsoft Edge voices | OpenAI, Gemini, Piper (offline), any server with OpenAI's speech API |
 | Voice cloning | | Chatterbox, VoxCPM2, XTTS |
 | Extras | | a voice per speaker (pyannote), the original's music kept (Demucs), subtitles in the video, a quality gate that listens back to every line |
 
@@ -164,7 +164,7 @@ depends on the engines you choose:
 - Transcription runs on your machine.
 - The text of each line goes to your translator: Google, OpenAI, Anthropic or OpenRouter.
   Ollama runs locally.
-- Edge and OpenAI receive the translated text to speak it. Piper, XTTS, Chatterbox and VoxCPM2
+- Edge, OpenAI and Gemini receive the translated text to speak it. Piper, XTTS, Chatterbox and VoxCPM2
   run locally.
 - Models are downloaded the first time they are needed.
 - Studio, `voxa serve` and `voxa doctor` ask PyPI once a day whether a newer Voxa exists.
@@ -180,6 +180,7 @@ drives have terms of their own, and some are stricter:
 | Setup | Commercial use |
 |---|---|
 | `--translator openai` with `--tts openai` | Yes, under OpenAI's terms |
+| `--tts gemini` | Yes, under Google's Gemini API terms; on the free tier Google may use what you send to improve its products |
 | `--tts chatterbox` (MIT) or `--tts voxcpm` (Apache-2.0) | Yes |
 | `--tts piper` | Depends on the voice: 11 of the 15 languages allow it |
 | `--translator ollama` | Depends on the model |

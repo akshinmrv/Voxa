@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `--tts gemini` speaks with Google's Gemini TTS (`gemini-3.8-flash-tts` by default,
+  `--gemini-tts-model` for another) in over 100 languages. `--gemini-voice` picks one of its 30
+  voices (default `Charon`), each of which speaks every language; `voxa voices --engine gemini`
+  lists them. The key is read from `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), never from the
+  command line. When the API is busy Voxa waits as long as it asks and tries again, so a
+  free-tier key's few requests a minute slow a dub down rather than stop it. `voxa doctor`
+  shows whether the key is set, and a dry run names the model and voice.
 - `scripts/make_demo.py` makes Voxa's demo clip from scratch: our own script, slides drawn in
   code and a synthetic narrator (Gemini TTS, or Edge with `--narrator edge`), plus a
   hand-made translation per language on the clip's timings. Nothing in it is filmed or

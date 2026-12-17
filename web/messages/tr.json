@@ -414,6 +414,7 @@
         "edge": "Microsoft'un doğal sesleri, çevrimiçi ve ücretsiz",
         "piper": "Bu bilgisayarda, çevrimdışı",
         "openai": "OpenAI'ın sesleri; API anahtarı gerekir",
+        "gemini": "Google'ın sesleri, 100'den fazla dil; API anahtarı gerekir",
         "xtts": "Bir örnekten sesi klonlar",
         "chatterbox": "Sesi klonlar, 23 dil",
         "voxcpm": "Sesi klonlar, 30 dil; GPU için yapıldı"

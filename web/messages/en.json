@@ -414,6 +414,7 @@
         "edge": "Microsoft's natural voices, online and free",
         "piper": "On this computer, offline",
         "openai": "OpenAI's voices; needs an API key",
+        "gemini": "Google's voices, over 100 languages; needs an API key",
         "xtts": "Clones a voice from a sample",
         "chatterbox": "Clones a voice, 23 languages",
         "voxcpm": "Clones a voice, 30 languages; made for a GPU"

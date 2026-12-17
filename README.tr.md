@@ -148,7 +148,7 @@ yapılandırma ve maliyetler.
 |---|---|---|
 | Yazıya dökme | Whisper | faster-whisper, 2-4 kat hızlı; GigaAM: 21 dilde, Azerbaycancada kelimelerin %6,7'sinde yanılıyor (Whisper large-v3: %21) |
 | Çeviri | Google | OpenAI, Anthropic, OpenRouter, Ollama (yerel) |
-| Konuşma | Microsoft Edge sesleri | OpenAI, Piper (çevrimdışı), OpenAI'nin konuşma API'sini sunan her sunucu |
+| Konuşma | Microsoft Edge sesleri | OpenAI, Gemini, Piper (çevrimdışı), OpenAI'nin konuşma API'sini sunan her sunucu |
 | Ses klonlama | | Chatterbox, VoxCPM2, XTTS |
 | Ekler | | her konuşana ayrı ses (pyannote), orijinalin müziği (Demucs), videoda altyazı, her satırı geri dinleyen kalite denetimi |
 
@@ -165,7 +165,7 @@ motorlara bağlıdır:
 - Yazıya dökme kendi bilgisayarınızda yapılır.
 - Her satırın metni seçtiğiniz çevirmene gider: Google, OpenAI, Anthropic ya da OpenRouter.
   Ollama yerelde çalışır.
-- Edge ve OpenAI, seslendirmek için çevrilmiş metni alır. Piper, XTTS, Chatterbox ve VoxCPM2
+- Edge, OpenAI ve Gemini, seslendirmek için çevrilmiş metni alır. Piper, XTTS, Chatterbox ve VoxCPM2
   yerelde çalışır.
 - Modeller ilk gerektiklerinde indirilir.
 - Studio, `voxa serve` ve `voxa doctor` günde bir kez PyPI'a daha yeni bir Voxa olup olmadığını

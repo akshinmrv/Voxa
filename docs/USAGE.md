@@ -75,6 +75,7 @@ register or terms.
 |---|---|---|
 | `edge` (default) | none | Microsoft's neural voices, 100+ locales including Azerbaijani. Unofficial endpoint |
 | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini-tts`, which takes delivery instructions |
+| `gemini` | `GEMINI_API_KEY` | `gemini-3.8-flash-tts`, over 100 languages, 30 voices (`--gemini-voice`, default `Charon`) |
 | `piper` | none | Offline. Needs `voxa-dub[piper]` |
 | `xtts` | none | Clones the speaker, 17 languages. Non-commercial weights |
 | `chatterbox` | none | Clones the speaker, 23 languages, MIT. `voxa engines install chatterbox` |
@@ -84,6 +85,7 @@ register or terms.
 voxa voices --lang az                                         # the voices for a language
 voxa talk.mp4 --target_lang az --edge-voice az-AZ-BanuNeural  # pick one
 voxa talk.mp4 --target_lang tr --tts chatterbox               # clone the speaker
+voxa talk.mp4 --target_lang az --tts gemini --gemini-voice Kore
 voxa talk.mp4 --target_lang tr --tts xtts --voice-sample me.wav
 ```
 
@@ -94,6 +96,11 @@ next line still starts on time.
 
 `--detect-emotion` picks Edge's speaking styles per line where a voice has them; with OpenAI it
 asks an LLM for a short delivery note per line.
+
+Gemini's voices each speak every language the model does, so one voice can carry a speaker
+across all their dubs; `voxa voices --engine gemini --lang az` lists them. A key on Google's
+free tier allows only a few requests a minute (ours, 10): Voxa waits as long as the API asks
+and tries again, and `--tts-workers 1` asks more slowly.
 
 ### A speech server of your own
 
@@ -197,8 +204,8 @@ voxa talk.mp4 --config examples/config.json
 
 **Costs.** After each job Voxa logs what it used. For LLM translators it prints an estimate
 when it knows the price; list prices change, so set yours with `--llm-prices`, best kept in the
-config file. For OpenAI TTS, `--tts-price` (USD per million characters) turns the character
-count into a cost.
+config file. For OpenAI and Gemini TTS, `--tts-price` (USD per million characters) turns the
+character count into a cost.
 
 ```json
 { "llm_prices": { "gpt-5": [1.25, 10], "claude-opus-4-8": [15, 75] }, "tts_price": 12.0 }
@@ -217,6 +224,7 @@ including third-party libraries.
 | Translation | 74 languages get their full name in the LLM prompt; Google accepts more |
 | Edge | 100+ locales |
 | OpenAI TTS | Multilingual, strongest in widely spoken languages |
+| Gemini TTS | Over 100 languages; the language is sent with each line |
 | Piper | 15 languages mapped to a voice |
 | XTTS | 17: `ar` `cs` `de` `en` `es` `fr` `hi` `hu` `it` `ja` `ko` `nl` `pl` `pt` `ru` `tr` `zh` |
 | Chatterbox | 23 |

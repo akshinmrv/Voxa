@@ -414,6 +414,7 @@
         "edge": "Microsoft-un təbii səsləri, onlayn və pulsuz",
         "piper": "Bu kompüterdə, oflayn",
         "openai": "OpenAI-ın səsləri; API açarı lazımdır",
+        "gemini": "Google-un səsləri, 100-dən çox dil; API açarı lazımdır",
         "xtts": "Nümunədən səsi klonlayır",
         "chatterbox": "Səsi klonlayır, 23 dil",
         "voxcpm": "Səsi klonlayır, 30 dil; GPU üçündür"

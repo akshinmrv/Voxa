@@ -148,7 +148,7 @@ yoxlaması, konfiqurasiya və xərclər.
 |---|---|---|
 | Transkripsiya | Whisper | faster-whisper, 2-4 dəfə sürətli; GigaAM: 21 dildə, Azərbaycan dilində sözlərin 6,7%-də səhv edir (Whisper large-v3: 21%) |
 | Tərcümə | Google | OpenAI, Anthropic, OpenRouter, Ollama (yerli) |
-| Nitq | Microsoft Edge səsləri | OpenAI, Piper (oflayn), OpenAI-nin nitq API-si ilə işləyən istənilən server |
+| Nitq | Microsoft Edge səsləri | OpenAI, Gemini, Piper (oflayn), OpenAI-nin nitq API-si ilə işləyən istənilən server |
 | Səs klonlama | | Chatterbox, VoxCPM2, XTTS |
 | Əlavələr | | hər danışana ayrı səs (pyannote), orijinalın musiqisi (Demucs), videoda altyazı, hər sətri geri dinləyən keyfiyyət yoxlaması |
 
@@ -165,7 +165,7 @@ mühərriklərdən asılıdır:
 - Transkripsiya sizin kompüterinizdə gedir.
 - Hər sətrin mətni seçdiyiniz tərcüməçiyə gedir: Google, OpenAI, Anthropic və ya OpenRouter.
   Ollama yerli işləyir.
-- Edge və OpenAI oxumaq üçün tərcümə olunmuş mətni alır. Piper, XTTS, Chatterbox və VoxCPM2
+- Edge, OpenAI və Gemini oxumaq üçün tərcümə olunmuş mətni alır. Piper, XTTS, Chatterbox və VoxCPM2
   yerli işləyir.
 - Modellər ilk lazım olanda yüklənir.
 - Studio, `voxa serve` və `voxa doctor` gündə bir dəfə PyPI-dan daha yeni Voxa olub-olmadığını

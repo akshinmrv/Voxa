@@ -18,6 +18,7 @@ Read this file before using Voxa commercially.
 | Configuration | Commercially usable? | Why |
 |---|:---:|---|
 | `--tts openai` + `--translator openai` / `anthropic` | ✅ Yes | Paid APIs under the provider's commercial terms |
+| `--tts gemini` | ✅ Yes | Google's Gemini API terms; on the free tier Google may use what you send to improve its products (see §5) |
 | `--tts piper` | ⚠️ **Depends on the voice** | 11 of the 15 default voices allow it; the Japanese, Korean and Turkish voices do not, and the Chinese one is unknown. Most were fine-tuned from a voice licensed for research only (see §4.1) |
 | `--translator ollama` | ⚠️ **Depends on the model** | The default, `llama3`, allows it under conditions (see §4.3) |
 | `--tts edge` (default) | ⚠️ Grey area | Uses an **unofficial** Microsoft endpoint (see §3) |
@@ -112,7 +113,7 @@ Two default backends talk to endpoints that are **not officially published APIs*
   not the paid Google Cloud Translation API, and it rate-limits heavy use.
 
 Using them is your decision and your risk. For production or commercial work, prefer an official,
-paid API (OpenAI / Anthropic for translation; OpenAI TTS or Azure Speech for synthesis).
+paid API (OpenAI / Anthropic for translation; OpenAI TTS, Gemini TTS or Azure Speech for synthesis).
 
 ---
 
@@ -280,9 +281,14 @@ their own licences.
 
 ## 5. External APIs
 
-`--translator openai`, `--translator anthropic` and `--tts openai` send your transcript and/or
-text to third-party services under their own terms of service and pricing. Voxa never transmits
-your API keys anywhere except to the corresponding provider.
+`--translator openai`, `--translator anthropic`, `--tts openai` and `--tts gemini` send your
+transcript and/or text to third-party services under their own terms of service and pricing.
+Voxa never transmits your API keys anywhere except to the corresponding provider.
+
+`--tts gemini` sends each translated line to Google's Gemini API. Under Google's terms, content
+sent through the free tier may be used to improve Google's products; the paid tier's is not.
+Check the [Gemini API terms](https://ai.google.dev/gemini-api/terms) before you dub material
+you can't share.
 
 For a pipeline that sends nothing over the network, use:
 

@@ -50,7 +50,8 @@ def lean_voxa(monkeypatch):
     """Voxa without the packages a run from given subtitles and lines doesn't use (Whisper,
     torch, the translators, Edge), as CI's test jobs don't install them; no API keys."""
     import voxa
-    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY"):
+    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY",
+                "GOOGLE_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(voxa, "_MISSING_DEPS", [])
     for module in ("whisper", "torch", "edge_tts", "GoogleTranslator", "requests", "nr"):
