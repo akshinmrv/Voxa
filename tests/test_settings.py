@@ -269,7 +269,7 @@ def test_put_and_get_key_over_http(client):
 
 
 def test_put_key_unknown_provider_404(client):
-    assert client.put("/api/keys/gemini", json={"value": "x"}).status_code == 404
+    assert client.put("/api/keys/cohere", json={"value": "x"}).status_code == 404
 
 
 def test_put_key_empty_value_422(client):

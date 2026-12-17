@@ -21,9 +21,11 @@ export function useVoices(engine: string, lang: string) {
 /** "Banu · female · az-AZ": what a person needs to tell the voices apart. */
 export function useDescribeVoice() {
   const t = useTranslations("App.voices");
+  const tn = useTranslations("App.newJob");
   return (voice: VoiceOption) =>
     [
       voice.label,
+      voice.style ? tn(`geminiStyles.${voice.style}` as "geminiStyles.firm") : null,
       voice.gender === "male" || voice.gender === "female" ? t(voice.gender) : voice.gender,
       voice.locale,
       voice.installed === false ? t("notDownloaded") : null,

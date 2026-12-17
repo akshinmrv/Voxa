@@ -248,3 +248,148 @@ def test_a_run_places_every_line_gemini_says(tmp_path, monkeypatch):
     assert [s[0] for s in said] == ["Salam.", "Sağ ol."]
     assert {s[1:] for s in said} == {("Kore", "gemini-3.8-flash-tts", "az", SECRET)}
     assert len([c for c in concat if "gtts_put_" in c]) == 2
+
+
+# ── In the console ───────────────────────────────────────
+
+@pytest.fixture
+def console(tmp_path, monkeypatch):
+    """voxa_server with a fresh settings file and .env, and the command a job would run."""
+    import voxa_server as srv
+    monkeypatch.setattr(srv, "SETTINGS_FILE", tmp_path / "settings.json")
+    monkeypatch.setattr(srv, "ENV_FILE", str(tmp_path / ".env"))
+    monkeypatch.setattr(srv, "read_settings", lambda: {})
+    monkeypatch.setattr(srv, "WORKSPACE", tmp_path / "workspace")   # job history goes here
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    ran = {}
+
+    async def launch(*cmd, **kwargs):
+        ran["cmd"] = list(cmd)
+        raise OSError("not launched in a test")
+    monkeypatch.setattr(srv.asyncio, "create_subprocess_exec", launch)
+
+    def command(**config):
+        job = srv.Job(id="j", file_name="v.mp4", work_dir=tmp_path, config=srv.JobConfigModel(
+            targetLang="az", translator="google", **{"tts": "gemini", **config}))
+        asyncio.run(srv._run_job(job))
+        return ran["cmd"]
+    return SimpleNamespace(srv=srv, command=command)
+
+
+@pytest.fixture
+def client(console):
+    from fastapi.testclient import TestClient
+    srv = console.srv
+    srv.app.dependency_overrides[srv.require_local] = lambda: None
+    try:
+        yield TestClient(srv.app)
+    finally:
+        srv.app.dependency_overrides.pop(srv.require_local, None)
+
+
+def test_a_console_job_speaks_in_the_gemini_voice_and_model_it_chose(console):
+    cmd = console.command(geminiVoice="Kore", geminiTtsModel="gemini-3.8-flash-lite-tts")
+    assert cmd[cmd.index("--tts") + 1] == "gemini"
+    assert cmd[cmd.index("--gemini-voice") + 1] == "Kore"
+    assert cmd[cmd.index("--gemini-tts-model") + 1] == "gemini-3.8-flash-lite-tts"
+    plain = console.command()
+    assert "--gemini-voice" not in plain and "--gemini-tts-model" not in plain
+    edge = console.command(tts="edge", geminiVoice="Kore")
+    assert "--gemini-voice" not in edge
+
+
+@pytest.mark.parametrize("field, value", [("geminiVoice", "kore; rm -rf /"),
+                                          ("geminiVoice", "--translation"),
+                                          ("geminiTtsModel", "../../models")])
+def test_a_voice_or_model_is_a_name_and_nothing_else(console, field, value):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        console.srv.JobConfigModel(targetLang="az", translator="google", tts="gemini",
+                                   **{field: value})
+
+
+def test_a_gemini_job_waits_for_its_key_but_subtitles_do_not(console, monkeypatch):
+    srv = console.srv
+    config = srv.JobConfigModel(targetLang="az", translator="google", tts="gemini")
+    assert "Settings → Speech" in srv.engine_problem(config)
+    subtitles = srv.JobConfigModel(targetLang="az", translator="google", tts="gemini",
+                                   subtitlesOnly=True)
+    assert srv.engine_problem(subtitles) is None
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    assert srv.engine_problem(config) is None
+
+
+def test_the_console_learns_gemini_voices_and_models(console):
+    options = console.srv.options()
+    assert {v["id"] for v in options["geminiVoices"]} == set(voxa.GEMINI_VOICES)
+    assert all(v["style"] for v in options["geminiVoices"])
+    assert options["geminiDefaultVoice"] == voxa.DEFAULT_GEMINI_VOICE
+    assert options["geminiTtsModels"][0]["id"] == voxa.DEFAULT_GEMINI_TTS_MODEL
+    engine = next(e for e in options["ttsEngines"] if e["id"] == "gemini")
+    assert engine["label"] == "Gemini" and engine["available"] is True
+
+
+def test_the_voices_page_lists_gemini_voices_to_choose_not_to_hear(client):
+    reply = client.get("/api/voices", params={"engine": "gemini", "lang": "az"}).json()
+    assert len(reply["voices"]) == 30 and reply["listen"] is False
+
+
+def test_the_gemini_key_is_kept_under_speech_and_masked(client, console):
+    status = client.get("/api/keys").json()
+    assert status["speech"] == [{"provider": "gemini", "envKey": "GEMINI_API_KEY",
+                                 "hasKey": False, "masked": None, "source": None}]
+    assert all(k["provider"] != "gemini" for k in status["keys"])   # not a translator
+    saved = client.put("/api/keys/gemini", json={"value": SECRET}).json()
+    gemini = saved["speech"][0]
+    assert gemini["hasKey"] is True and SECRET not in json.dumps(saved)
+    import os
+    assert os.environ["GEMINI_API_KEY"] == SECRET
+    assert "GEMINI_API_KEY=" in open(console.srv.ENV_FILE, encoding="utf-8").read()
+    cleared = client.delete("/api/keys/gemini").json()
+    assert cleared["speech"][0]["hasKey"] is False and "GEMINI_API_KEY" not in os.environ
+
+
+def test_testing_the_gemini_key_asks_google_for_a_model_with_the_key_in_a_header(
+        client, console, monkeypatch):
+    import urllib.error
+    import urllib.request
+    asked = []
+
+    class _Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def urlopen(request, timeout=None):
+        asked.append(request)
+        if request.get_header("X-goog-api-key") == "bad":
+            raise urllib.error.HTTPError(request.full_url, 400, "Bad", {}, io.BytesIO(
+                b'{"error": {"message": "API key not valid. Please pass a valid API key."}}'))
+        return _Reply()
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    assert client.post("/api/providers/gemini/test").json()["error"] == "No API key set."
+    monkeypatch.setenv("GEMINI_API_KEY", SECRET)
+    assert client.post("/api/providers/gemini/test").json()["ok"] is True
+    assert asked[-1].get_header("X-goog-api-key") == SECRET and SECRET not in asked[-1].full_url
+    assert asked[-1].full_url.endswith(f"/models/{voxa.DEFAULT_GEMINI_TTS_MODEL}")
+    monkeypatch.setenv("GEMINI_API_KEY", "bad")
+    reply = client.post("/api/providers/gemini/test").json()
+    assert reply["ok"] is False and "API key not valid" in reply["error"]
+
+
+def test_a_job_can_be_given_another_gemini_voice_but_not_a_made_up_one(console, client):
+    srv = console.srv
+    job = srv.Job(id="gem1", file_name="v.mp4", work_dir=console.srv.WORKSPACE,
+                  config=srv.JobConfigModel(targetLang="az", translator="google", tts="gemini"))
+    job.status = "done"
+    srv.JOBS["gem1"] = job
+    try:
+        ok = client.put("/api/jobs/gem1/voices", json={"voice": "Puck"})
+        assert ok.status_code == 200 and srv.JOBS["gem1"].config.geminiVoice == "Puck"
+        bad = client.put("/api/jobs/gem1/voices", json={"speakers": {"SPEAKER_00": "Nobody"}})
+        assert bad.status_code == 422
+    finally:
+        srv.JOBS.pop("gem1", None)

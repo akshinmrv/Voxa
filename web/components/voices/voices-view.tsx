@@ -32,9 +32,14 @@ import { BackendError, Loading } from "@/components/app/query-states";
 import { Play } from "@/components/studio/voice-choice";
 import { cn } from "@/lib/utils";
 
-const ENGINES = ["edge", "piper", "openai"] as const;
+const ENGINES = ["edge", "piper", "openai", "gemini"] as const;
 type Engine = (typeof ENGINES)[number];
-const ENGINE_LABEL: Record<Engine, string> = { edge: "Edge", piper: "Piper", openai: "OpenAI" };
+const ENGINE_LABEL: Record<Engine, string> = {
+  edge: "Edge",
+  piper: "Piper",
+  openai: "OpenAI",
+  gemini: "Gemini",
+};
 
 /** A language, found by typing its name or code. */
 function LanguagePicker({
@@ -126,6 +131,7 @@ function useInStudio() {
       targetLangs: [lang],
       ...(engine === "edge" ? { edgeVoices: { ...kept.edgeVoices, [lang]: voice.id } } : {}),
       ...(engine === "openai" ? { openaiVoice: voice.id } : {}),
+      ...(engine === "gemini" ? { geminiVoice: voice.id } : {}),
     };
     try {
       window.sessionStorage.setItem(STUDIO_CHOICE_KEY, JSON.stringify(choice));

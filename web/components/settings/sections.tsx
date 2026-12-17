@@ -231,7 +231,7 @@ export function TranslationSection({ values, set, options, keys }: SectionProps)
   );
 }
 
-export function SpeechSection({ values, set, options }: SectionProps) {
+export function SpeechSection({ values, set, options, keys }: SectionProps) {
   const t = useTranslations("App.settings");
   const togglePreset = (id: string) =>
     set({
@@ -274,6 +274,31 @@ export function SpeechSection({ values, set, options }: SectionProps) {
           />
         </Row>
       </Group>
+
+      {(keys?.speech ?? []).length > 0 && (
+        <Group title={t("speech.keysTitle")}>
+          <p className="px-4 py-3 text-ui-small text-muted-foreground">
+            {t("speech.keysDesc")}{" "}
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              aistudio.google.com/apikey <ExternalLink className="size-3" aria-hidden />
+            </a>
+          </p>
+          {keys?.speech?.map((k) => (
+            <Row key={k.provider} id={`key-${k.provider}`} wide>
+              <KeyField
+                provider={k.provider}
+                label={options.ttsEngines.find((e) => e.id === k.provider)?.label ?? k.provider}
+                status={k}
+              />
+            </Row>
+          ))}
+        </Group>
+      )}
 
       <Group title={t("speech.title")}>
         <p className="px-4 py-3 text-ui-small text-muted-foreground">{t("speech.desc")}</p>

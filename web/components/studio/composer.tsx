@@ -195,9 +195,14 @@ export function Composer() {
   const translator = options?.translators.find((e) => e.id === config?.translator);
   const engine = options?.ttsEngines.find((e) => e.id === config?.tts);
   const hasKey = (provider: string) =>
-    keysQuery.data?.keys.find((k) => k.provider === provider)?.hasKey;
-  const keyMissing =
+    [...(keysQuery.data?.keys ?? []), ...(keysQuery.data?.speech ?? [])].find(
+      (k) => k.provider === provider,
+    )?.hasKey;
+  const translatorKeyMissing =
     !!config && KEYED_TRANSLATORS.has(config.translator) && hasKey(config.translator) === false;
+  const speechKeyMissing =
+    !!config && config.tts === "gemini" && !config.subtitlesOnly && hasKey("gemini") === false;
+  const keyMissing = translatorKeyMissing || speechKeyMissing;
   const blocked = sources === 0 ? (urlMode ? tn("runHintUrl") : tn("runHint")) : null;
   const canRun = !!config && !blocked && !keyMissing && !submit.isPending;
 
@@ -308,7 +313,8 @@ export function Composer() {
 
   const problems = [
     blocked,
-    keyMissing && translator ? ts("needsKey", { name: translator.label }) : null,
+    translatorKeyMissing && translator ? ts("needsKey", { name: translator.label }) : null,
+    speechKeyMissing ? ts("needsKey", { name: "Gemini" }) : null,
     submit.isError ? (submit.error as Error).message : null,
   ].filter(Boolean) as string[];
 
@@ -407,7 +413,7 @@ export function Composer() {
               );
             })}
           </ChoiceCards>
-          {keyMissing && (
+          {translatorKeyMissing && (
             <p className="text-ui-small text-warning">
               <Link href="/app/settings" className="underline underline-offset-2">
                 {ts("addKey")}
@@ -451,11 +457,12 @@ export function Composer() {
                             <Clone /> {ts("clones")}
                           </Badge>
                         )}
-                        {e.id === "openai" && hasKey("openai") !== undefined && (
-                          <Badge variant={hasKey("openai") ? "success" : "warning"}>
-                            <KeyRound /> {hasKey("openai") ? ts("keySet") : ts("keyMissing")}
-                          </Badge>
-                        )}
+                        {(e.id === "openai" || e.id === "gemini") &&
+                          hasKey(e.id) !== undefined && (
+                            <Badge variant={hasKey(e.id) ? "success" : "warning"}>
+                              <KeyRound /> {hasKey(e.id) ? ts("keySet") : ts("keyMissing")}
+                            </Badge>
+                          )}
                       </>
                     }
                   />
@@ -527,6 +534,61 @@ export function Composer() {
                     ))}
                   </Select>
                 </div>
+              </div>
+            )}
+
+            {config.tts === "gemini" && (
+              <div className="grid gap-3 rounded-lg border border-border bg-surface-1 p-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="studio-gemini-model"
+                    className="text-ui-body text-muted-foreground"
+                  >
+                    {tn("geminiModel")}
+                  </label>
+                  <Select
+                    id="studio-gemini-model"
+                    className="h-9"
+                    value={config.geminiTtsModel}
+                    onChange={(e) => set({ geminiTtsModel: e.target.value })}
+                  >
+                    {(options.geminiTtsModels ?? []).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="studio-gemini-voice"
+                    className="text-ui-body text-muted-foreground"
+                  >
+                    {tn("geminiVoice")}
+                  </label>
+                  <Select
+                    id="studio-gemini-voice"
+                    className="h-9"
+                    value={config.geminiVoice}
+                    onChange={(e) => set({ geminiVoice: e.target.value })}
+                  >
+                    {(options.geminiVoices ?? []).map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label} · {tn(`geminiStyles.${v.style}` as "geminiStyles.firm")}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <p className="text-ui-small text-muted-foreground sm:col-span-2">
+                  {tn("geminiHint")}
+                </p>
+                {hasKey("gemini") === false && (
+                  <p className="text-ui-small text-warning sm:col-span-2">
+                    <Link href="/app/settings?section=speech" className="underline underline-offset-2">
+                      {tn("geminiAddKey")}
+                    </Link>
+                  </p>
+                )}
               </div>
             )}
 

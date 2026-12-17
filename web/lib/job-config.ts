@@ -51,6 +51,9 @@ export function effectiveConfig(
     voiceSample: choice.voiceSample,
     openaiTtsModel: choice.openaiTtsModel ?? options.openaiTtsModels[0]?.id ?? "gpt-4o-mini-tts",
     openaiVoice: choice.openaiVoice ?? options.openaiVoices[0]?.id ?? "alloy",
+    geminiTtsModel:
+      choice.geminiTtsModel ?? options.geminiTtsModels?.[0]?.id ?? "gemini-3.8-flash-tts",
+    geminiVoice: choice.geminiVoice ?? options.geminiDefaultVoice ?? "Charon",
     diarize: !!options.diarizeAvailable && (choice.diarize ?? false),
     numSpeakers: choice.numSpeakers,
     separate: !!options.separateAvailable && (choice.separate ?? false),
@@ -95,6 +98,8 @@ export function choiceFromJob(config: JobConfig): ConfigChoice {
     voiceSample: config.voiceSample,
     openaiTtsModel: config.openaiTtsModel,
     openaiVoice: config.openaiVoice,
+    geminiTtsModel: config.geminiTtsModel,
+    geminiVoice: config.geminiVoice,
     diarize: config.diarize,
     numSpeakers: config.numSpeakers,
     separate: config.separate,

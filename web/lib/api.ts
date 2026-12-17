@@ -186,7 +186,7 @@ export async function getKeys(): Promise<KeysStatus> {
   return asJson(await fetch(`${API_BASE}/api/keys`));
 }
 
-/** An LLM provider's key, or "hf" for the Hugging Face token. */
+/** An LLM provider's key, a speech engine's ("gemini"), or "hf" for the Hugging Face token. */
 export async function putKey(provider: string, value: string): Promise<KeysStatus> {
   return asJson(
     await fetch(`${API_BASE}/api/keys/${provider}`, {

@@ -235,6 +235,16 @@ export function SettingsView() {
         text: `${label} ${k.envKey} ${t("keys.title")}`,
       });
     }
+    // A speech engine's own key (Gemini's), under Speech.
+    for (const k of keysQuery.data?.speech ?? []) {
+      const label = options?.ttsEngines.find((e) => e.id === k.provider)?.label ?? k.provider;
+      fields.push({
+        id: `key-${k.provider}`,
+        section: "speech",
+        label: `${label} · ${t("keys.keyLabel")}`,
+        text: `${label} ${k.envKey} ${t("speech.keysTitle")}`,
+      });
+    }
     return fields.map((f) => ({ ...f, folded: fold(f.text, locale) }));
   }, [t, locale, optionsQuery.data, keysQuery.data]);
 

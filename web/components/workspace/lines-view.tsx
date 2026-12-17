@@ -50,6 +50,7 @@ function vttTime(seconds: number) {
 function ownVoice(config: JobConfig, library: boolean): string | null {
   if (config.tts === "edge") return config.edgeVoice ?? null;
   if (config.tts === "openai") return config.openaiVoice ?? null;
+  if (config.tts === "gemini") return config.geminiVoice ?? null;
   return library ? (config.voiceSample ?? null) : null;
 }
 
@@ -163,7 +164,9 @@ export function LinesView({
     (voiceDraft !== undefined && voiceDraft !== savedVoice) ||
     (speakerDraft !== undefined && !sameVoices(speakerDraft, savedSpeakers));
   const subtitlesOnly = !!config.subtitlesOnly;
-  const pickable = !subtitlesOnly && (config.tts === "edge" || config.tts === "openai" || library);
+  const pickable =
+    !subtitlesOnly &&
+    (config.tts === "edge" || config.tts === "openai" || config.tts === "gemini" || library);
   const autoLabel = library
     ? tr("fromVideo")
     : config.tts === "piper"

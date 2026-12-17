@@ -76,6 +76,13 @@ OPENAI_VOICES = [
     "nova", "onyx", "sage", "shimmer", "verse",
 ]
 
+# Gemini TTS models offered when the Gemini engine is selected (the CLI takes any).
+GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+
+# Keys a speech engine needs of its own (OpenAI's is the translator's). Settings shows them
+# under Speech.
+SPEECH_KEYS = {"gemini": "GEMINI_API_KEY"}
+
 # A curated shortlist for the dropdown; the CLI itself accepts any language code.
 COMMON_LANGUAGES = [
     ("ru", "Russian"), ("tr", "Turkish"), ("az", "Azerbaijani"), ("en", "English"),
@@ -147,6 +154,11 @@ def build_options() -> dict:
         "whisperModels": [{"id": m, "label": m} for m in WHISPER_MODELS],
         "openaiTtsModels": [{"id": m, "label": m} for m in OPENAI_TTS_MODELS],
         "openaiVoices": [{"id": v, "label": v} for v in OPENAI_VOICES],
+        "geminiTtsModels": [{"id": m, "label": m} for m in GEMINI_TTS_MODELS],
+        # Each speaks every language; the style is how Google describes the voice.
+        "geminiVoices": [{"id": name, "label": name, "style": style}
+                         for name, style in sorted(voxa.GEMINI_VOICES.items())],
+        "geminiDefaultVoice": voxa.DEFAULT_GEMINI_VOICE,
         "speechPresets": [{"id": k, "label": k.capitalize()}
                           for k in SPEECH_STYLE_PRESETS],
         # So the job form can offer diarization, or a URL source, only when the optional extra
@@ -213,6 +225,9 @@ class JobConfigModel(BaseModel):
     voiceSample: Optional[str] = None
     openaiTtsModel: Optional[str] = None
     openaiVoice: Optional[str] = None
+    # Gemini's voice and model (voxa --gemini-voice / --gemini-tts-model); None, Voxa's own.
+    geminiVoice: Optional[str] = Field(None, pattern=r"^[A-Z][a-z]{2,20}$")
+    geminiTtsModel: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9.\-]{2,60}$")
     diarize: bool = False
     numSpeakers: Optional[int] = None
     maxSpeakers: Optional[int] = None
@@ -680,6 +695,11 @@ async def _run_steps(job: Job) -> None:
             cmd += ["--voice-sample", _voice_path(cfg.voiceSample)]
         if cfg.tts == "edge" and cfg.edgeVoice:
             cmd += ["--edge-voice", cfg.edgeVoice]
+        if cfg.tts == "gemini":
+            if cfg.geminiVoice:
+                cmd += ["--gemini-voice", cfg.geminiVoice]
+            if cfg.geminiTtsModel:
+                cmd += ["--gemini-tts-model", cfg.geminiTtsModel]
         if cfg.tts == "openai":
             if cfg.openaiTtsModel:
                 cmd += ["--openai-tts-model", cfg.openaiTtsModel]
@@ -974,7 +994,33 @@ def hf_token_status() -> dict:
 
 
 def all_key_status() -> dict:
-    return {"keys": read_key_status(), "hf": hf_token_status()}
+    return {"keys": read_key_status(), "hf": hf_token_status(),
+            "speech": [{"provider": pid, **_key_status(env_key)}
+                       for pid, env_key in SPEECH_KEYS.items()]}
+
+
+def test_gemini_key() -> dict:
+    """Does Google take the key: one model's details, which no quota counts. The key goes to
+    Google only, in a header. Never raises."""
+    key = os.environ.get(SPEECH_KEYS["gemini"])
+    if not key:
+        return {"ok": False, "error": "No API key set."}
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{voxa.DEFAULT_GEMINI_TTS_MODEL}")
+    started = time.perf_counter()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"x-goog-api-key": key}),
+                                    timeout=15):
+            pass
+    except urllib.error.HTTPError as e:
+        try:
+            message = json.loads(e.read()).get("error", {}).get("message", "")
+        except ValueError:
+            message = ""
+        return {"ok": False, "error": (message or f"HTTP {e.code}")[:300]}
+    except (urllib.error.URLError, OSError) as e:
+        return {"ok": False, "error": f"Couldn't reach Google: {getattr(e, 'reason', e)}"[:300]}
+    return {"ok": True, "latencyMs": int((time.perf_counter() - started) * 1000)}
 
 
 def test_hf_token() -> dict:
@@ -1469,9 +1515,12 @@ async def get_keys(_: None = Depends(require_local)) -> dict:
 
 
 def _key_env(provider: str) -> str:
-    """The variable a key is kept in: an LLM provider's, or "hf" for Hugging Face's token."""
+    """The variable a key is kept in: an LLM provider's, a speech engine's (SPEECH_KEYS), or
+    "hf" for Hugging Face's token."""
     if provider == "hf":
         return HF_ENV
+    if provider in SPEECH_KEYS:
+        return SPEECH_KEYS[provider]
     info = voxa.LLM_PROVIDERS.get(provider)
     if not info:
         raise HTTPException(status_code=404, detail=f"Unknown provider: {provider}")
@@ -1499,7 +1548,11 @@ async def delete_key(provider: str, _: None = Depends(require_local)) -> dict:
 def post_provider_test(provider: str, _: None = Depends(require_local)) -> dict:
     # Not async: the test waits on the provider's answer, which would hold up every other
     # request meanwhile.
-    return test_hf_token() if provider == "hf" else test_provider(provider)
+    if provider == "hf":
+        return test_hf_token()
+    if provider == "gemini":
+        return test_gemini_key()
+    return test_provider(provider)
 
 
 def os_name() -> str:
@@ -1559,7 +1612,10 @@ def _job_engines(cfg) -> List[str]:
 
 
 def engine_problem(cfg: JobConfigModel) -> Optional[str]:
-    """Why a job can't run yet: it needs an engine Voxa installs separately that isn't."""
+    """Why a job can't run yet: it needs an engine Voxa installs separately that isn't, or a
+    key it hasn't got."""
+    if cfg.tts == "gemini" and not cfg.subtitlesOnly and not voxa.gemini_api_key():
+        return "Gemini needs its API key. Add it under Settings → Speech."
     for engine_id in _job_engines(cfg):
         if not voxa_engines.is_installed(engine_id):
             label = voxa_engines.get(engine_id).label
@@ -1900,7 +1956,10 @@ async def put_job_voices(job_id: str, body: JobVoices) -> dict:
     named = [voice or ""] + list(speakers) + list(speakers.values())
     if any(len(x) > 300 or "," in x or "=" in x for x in named):
         raise HTTPException(status_code=422, detail="A voice's name can't hold , or =.")
-    field = {"edge": "edgeVoice", "openai": "openaiVoice"}.get(
+    if job.config.tts == "gemini" and any(
+            v not in voxa.GEMINI_VOICES for v in [voice, *speakers.values()] if v):
+        raise HTTPException(status_code=422, detail="That isn't one of Gemini's voices.")
+    field = {"edge": "edgeVoice", "openai": "openaiVoice", "gemini": "geminiVoice"}.get(
         job.config.tts, "voiceSample" if job.config.tts in voxa.CLONING_TTS else None)
     update = {"speakerVoices": speakers or None}
     if field:

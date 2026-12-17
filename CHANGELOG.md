@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   command line. When the API is busy Voxa waits as long as it asks and tries again, so a
   free-tier key's few requests a minute slow a dub down rather than stop it. `voxa doctor`
   shows whether the key is set, and a dry run names the model and voice.
+- Gemini in the console: the Studio offers its model and its 30 voices, each with the
+  character Google gives it, and won't start a dub until its key is there; Settings → Speech
+  keeps the key (in Voxa's `.env`, masked) and tests it with Google; the Voices page lists
+  them, and a dub's lines can be voiced again in another one, or one per speaker.
 - `scripts/make_demo.py` makes Voxa's demo clip from scratch: our own script, slides drawn in
   code and a synthetic narrator (Gemini TTS, or Edge with `--narrator edge`), plus a
   hand-made translation per language on the clip's timings. Nothing in it is filmed or

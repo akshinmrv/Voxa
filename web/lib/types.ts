@@ -62,6 +62,10 @@ export type VoxaOptions = {
   whisperModels: WhisperModel[];
   openaiTtsModels: WhisperModel[];
   openaiVoices: WhisperModel[];
+  geminiTtsModels?: WhisperModel[];
+  /** Gemini's voices; each speaks every language. style: how Google describes the voice. */
+  geminiVoices?: { id: string; label: string; style: string }[];
+  geminiDefaultVoice?: string;
   speechPresets: SpeechPreset[];
   /** Whether the optional pyannote extra is installed, so the form can offer diarization. */
   diarizeAvailable?: boolean;
@@ -89,6 +93,8 @@ export type JobConfig = {
   voiceSample?: string;
   openaiTtsModel?: string;
   openaiVoice?: string;
+  geminiTtsModel?: string;
+  geminiVoice?: string;
   diarize?: boolean;
   numSpeakers?: number;
   maxSpeakers?: number;
@@ -118,6 +124,8 @@ export type VoiceOption = {
   styles?: boolean;
   /** Piper: the model is on this machine (otherwise it downloads on first use). */
   installed?: boolean;
+  /** Gemini: how Google describes the voice (bright, firm…). */
+  style?: string;
   /** A library clip's length. */
   seconds?: number | null;
 };
@@ -270,7 +278,12 @@ export type HfTokenStatus = Omit<ProviderKeyStatus, "provider"> & {
   models: string[];
 };
 
-export type KeysStatus = { keys: ProviderKeyStatus[]; hf: HfTokenStatus };
+export type KeysStatus = {
+  keys: ProviderKeyStatus[];
+  hf: HfTokenStatus;
+  /** Keys a speech engine needs of its own (Gemini's). */
+  speech?: ProviderKeyStatus[];
+};
 
 /** Result of POST /api/providers/{id}/test — a cheap key/reachability check. */
 export type ProviderTestResult = {

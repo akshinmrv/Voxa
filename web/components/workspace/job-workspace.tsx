@@ -410,6 +410,7 @@ export function JobWorkspace({ jobId }: { jobId: string }) {
                   {config.tts}
                   {config.edgeVoice ? ` · ${config.edgeVoice}` : ""}
                   {config.tts === "openai" ? ` · ${config.openaiVoice}` : ""}
+                  {config.tts === "gemini" && config.geminiVoice ? ` · ${config.geminiVoice}` : ""}
                 </dd>
               </>
             )}
