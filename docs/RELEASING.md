@@ -65,7 +65,7 @@ them when the run is green.
 Set on GitHub, not in the repository:
 
 - Description: *Video dubbing that stays in sync with the speaker. Whisper, LLM translation,
-  six speech engines, voice cloning. Runs locally, MIT.*
+  seven speech engines, voice cloning. Runs locally, MIT.*
 - Topics: `dubbing`, `video-dubbing`, `text-to-speech`, `speech-to-text`, `whisper`,
   `translation`, `voice-cloning`, `subtitles`, `ffmpeg`, `python`, `cli`
 - Private vulnerability reporting (Settings, Security), which `SECURITY.md` points to.

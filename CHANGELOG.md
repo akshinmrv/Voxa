@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-18
+
 ### Added
 
 - `--tts gemini` speaks with Google's Gemini TTS (`gemini-3.8-flash-tts` by default,
@@ -26,15 +28,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   borrowed.
 - `scripts/benchmark.py --translations DIR` voices the translations in `DIR` instead of
   translating, so the speech benchmark runs without a translation service.
+- `docs/audit/`: an audit of the whole project, each finding with the file and line it rests
+  on, and a roadmap with acceptance criteria.
 
 ### Changed
 
 - The demo at `web/public/demo/` is now that clip, narrated by Gemini 3.8 Flash TTS, and its
-  Azerbaijani, Turkish and French dubs, made by Voxa with the same Gemini voice. Voxa has no
-  Gemini engine yet, so the dubs went through `--openai-tts-base-url` and a small local
-  adapter to Gemini's API.
-  The earlier demo came from a third-party video; it is gone from the repository and its
-  history.
+  Azerbaijani, Turkish and French dubs, made by Voxa in the same Gemini voice. The earlier demo
+  came from a third-party video; it is gone from the repository and its history. Rewriting the
+  history changed every commit since July 2026, so a clone made before 2026-12-17 has to be
+  cloned again; the tags kept their names.
 - `docs/BENCHMARK.md` is measured again on the new clip, with a `base` and a `large-v3` gate
   side by side: Azerbaijani scores 0.56 with the first and 0.14 with the second, on the same
   audio.
@@ -1268,7 +1271,8 @@ version number restarts at 1.0.0 rather than continuing a history nobody can see
 - Synthesis requests are issued sequentially. For network-bound engines this is the main
   remaining performance headroom.
 
-[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/akshinmrv/Voxa/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/akshinmrv/Voxa/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/akshinmrv/Voxa/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/akshinmrv/Voxa/compare/v2.1.0...v2.1.1
