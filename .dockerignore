@@ -15,7 +15,6 @@ dist
 web/node_modules
 web/.next
 web/out
-web/public/demo
 web/public/tts-samples
 voxa_ui/static
 

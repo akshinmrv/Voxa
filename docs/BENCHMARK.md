@@ -14,7 +14,7 @@ mangles it into something an ASR model — and a listener — cannot recover.
 ```bash
 pip install faster-whisper                       # the gate ASR
 python scripts/benchmark.py \
-    --video web/public/demo/original.mp4 \
+    --video talk.mp4 \
     --langs tr az fr ru es de \
     --engines edge \
     --whisper-model base --gate-model base
@@ -26,7 +26,8 @@ repeated per language.
 
 ## Results
 
-**Source:** `web/public/demo/original.mp4` — 14.7 s of English speech, 2 subtitle segments.
+**Source:** a 14.7 s English clip, 2 subtitle segments. The clip is no longer part of the
+repository; run the command above on a clip of your own to compare.
 **Transcription:** `base` · **Gate ASR:** `base` · **Translator:** `google` · **Date:** 2026-07-18
 
 | Language | Engine | Segments | Flagged | avg WER |
