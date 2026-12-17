@@ -584,7 +584,7 @@ def load_xtts_model(device: str = "auto"):
         _LOG.info(f"✓ XTTS v2 loaded on {device.upper()}")
         return tts
     except ImportError:
-        _LOG.error("❌ Coqui TTS not found. Install with: pip install 'voxa[xtts]'")
+        _LOG.error("❌ Coqui TTS not found. Install with: pip install 'voxa-dub[xtts]'")
         return None
     except Exception as e:
         _LOG.error(f"❌ Failed to load XTTS model: {e}")
@@ -2768,7 +2768,7 @@ def get_anthropic_client(api_key: Optional[str] = None):
     try:
         import anthropic
     except ImportError:
-        _LOG.error("❌ 'anthropic' package not installed. Run: pip install 'voxa[anthropic]'")
+        _LOG.error("❌ 'anthropic' package not installed. Run: pip install 'voxa-dub[anthropic]'")
         return None
     key = api_key or os.environ.get("ANTHROPIC_API_KEY")
     if not key:
@@ -4435,7 +4435,7 @@ def transcribe_audio(audio_path: str, model_name: str, backend: str,
         try:
             from faster_whisper import WhisperModel
         except ImportError:
-            raise RuntimeError("faster-whisper not installed. Run: pip install 'voxa[faster]'")
+            raise RuntimeError("faster-whisper not installed. Run: pip install 'voxa-dub[faster]'")
         if device == "mps":
             device = "cpu"      # CTranslate2, under faster-whisper, has no Apple GPU support
         compute_type = "float16" if device == "cuda" else "int8"
@@ -6192,7 +6192,8 @@ Examples:
     parser.add_argument("--whisper-backend", choices=["openai", "faster", "gigaam"],
                         default="openai",
                         help="Transcription engine: openai (openai-whisper, default), "
-                             "faster (faster-whisper — 2-4x faster; pip install 'voxa[faster]') "
+                             "faster (faster-whisper — 2-4x faster; "
+                             "pip install 'voxa-dub[faster]') "
                              "or gigaam (GigaAM, far more accurate in the 21 languages it "
                              "knows, Azerbaijani among them; Whisper transcribes the rest; "
                              "voxa engines install gigaam)")

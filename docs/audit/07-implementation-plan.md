@@ -110,6 +110,11 @@ yalnız siyahı göstərir, `--yes` ilə silir (`--dry-run` əvəzinə). `tests/
 - CI-da `scripts/check_docs.py` işləyir: `pip install "voxa[` və mövcud olmayan lokal fayl linkləri tapılanda job yıxılır.
 - `docs/ARCHITECTURE.md` mühərrik növlərini (`tts`, `separation`, `asr`) və worker protokolunu təsvir edir.
 
+**Vəziyyət (2026-12-18): görüldü.** `scripts/check_docs.py` ilk işə salınanda `voxa.py`-da da 4 istifadəçi mesajı tapdı
+(XTTS, Anthropic, faster-whisper quraşdırma ipucları) — auditdə yalnız `requirements.txt` qeyd olunmuşdu; hamısı
+düzəldi. CHANGELOG ad yoxlamasından çıxarılıb (keçmiş xətaları təsvir edir), `docs/audit/` tamamilə (dəlil kimi
+sitat gətirir). `tests/test_check_docs.py` (3), CI lint job-unda addım.
+
 ---
 
 ## WP-06 · Thread büdcəsi və metrikalar 🟠

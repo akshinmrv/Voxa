@@ -8,7 +8,7 @@ command line. Everything else is around it:
 | `voxa.py` | The pipeline and the `voxa` command |
 | `voxa_server.py` | `voxa serve`: a FastAPI server that runs each dub as a `voxa` subprocess, keeps their history in `.voxa_serve/`, and serves the console |
 | `voxa_studio.py` | `voxa studio`: starts the server and shows the console in a pywebview window, with the taskbar progress and the close prompt |
-| `voxa_engines/` | Engines with dependencies Voxa can't share (Chatterbox, VoxCPM2, Demucs), each installed in an environment of its own and driven through a worker script |
+| `voxa_engines/` | Engines with dependencies Voxa can't share (Chatterbox, VoxCPM2, Demucs, GigaAM), each installed in an environment of its own and driven through a worker script |
 | `voxa_ui/static/` | The console, built from `web/` into the package |
 | `web/` | The source of the console and of voxa.servoogle.com (Next.js) |
 | `installer/` | VoxaSetup.exe (NSIS) and its tests |
@@ -106,6 +106,7 @@ generated from the registry.
 TTS_PROVIDERS = {
     "chatterbox": {"synthesize": _tts_chatterbox},
     "edge":       {"synthesize": _tts_edge},
+    "gemini":     {"synthesize": _tts_gemini},
     "openai":     {"synthesize": _tts_openai},
     "piper":      {"synthesize": _tts_piper},
     "voxcpm":     {"synthesize": _tts_voxcpm},
@@ -124,6 +125,27 @@ so their adapters don't import them. `voxa_engines` installs each into an enviro
 `~/.voxa/engines/<name>` and starts its worker script there (`start_worker`); the adapter sends
 it one line at a time and gets a WAV back. To the timeline they look like any other engine.
 Demucs (`--separate`) runs the same way, before transcription.
+
+Gemini needs no environment of its own: `gemini_speak` is one HTTPS request per line with
+`requests`, the key in a header. It waits as long as a busy API asks (429, 5xx) and stops at
+once on a refusal that won't change (a bad key, an unknown voice).
+
+### Engines in environments of their own
+
+Each `Engine` in `voxa_engines.ENGINES` has a `kind`, which says where the pipeline uses it:
+
+| Kind | Engines | Used by |
+|---|---|---|
+| `tts` | Chatterbox, VoxCPM2 | `TTS_PROVIDERS`, through `--tts` |
+| `separation` | Demucs | `separate_audio`, through `--separate` |
+| `asr` | GigaAM | `transcribe_gigaam`, through `--whisper-backend gigaam` |
+
+Its worker (`voxa_engines/workers/<name>_worker.py`) reads one JSON request per line on stdin
+and answers one JSON line on stdout, so the model loads once per run: `{"cmd": "load",
+"device": ...}` first, then the engine's own command (`speak`, `separate` or `transcribe`,
+writing its result to the path the request names), and `{"cmd": "quit"}`. Progress while it
+downloads or loads comes as `{"progress": x}` lines. Anything a library prints goes to stderr,
+so stdout carries only the protocol. `tests/test_engines.py` runs each worker's protocol.
 
 ---
 

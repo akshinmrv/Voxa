@@ -2,10 +2,10 @@
 #     voxa video.mp4     (whisper transcription + google translation + edge TTS)
 #
 # Optional engines live in extras, so you only install what you use:
-#     pip install "voxa[xtts]"        voice cloning  ⚠️ non-commercial weights, see NOTICE.md
-#     pip install "voxa[piper]"       fully offline TTS
-#     pip install "voxa[faster]"      faster-whisper backend (2-4x, no torch)
-#     pip install "voxa[anthropic]"   Claude translation
+#     pip install "voxa-dub[xtts]"        voice cloning  ⚠️ non-commercial weights, see NOTICE.md
+#     pip install "voxa-dub[piper]"       fully offline TTS
+#     pip install "voxa-dub[faster]"      faster-whisper backend (2-4x, no torch)
+#     pip install "voxa-dub[anthropic]"   Claude translation
 
 # ── Core ─────────────────────────────────────────────────
 openai-whisper          # transcription (installs torch as a dependency)

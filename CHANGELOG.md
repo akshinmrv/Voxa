@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copied into the dub's work folder; it is moved there now, and uploads an older Voxa left are
   cleared at start. An upload too big for the limit, or for the disk with room to dub it, is
   turned away before any of it is read.
+- The install hints for XTTS, Anthropic and faster-whisper named `voxa[...]`, an unrelated
+  package on PyPI; they name `voxa-dub[...]` now, as does `requirements.txt`.
+  `scripts/check_docs.py`, run in CI, finds such a name, or a link to a missing file, in what
+  the repository ships.
 - Removing a dub with its files also removes its video's work folder (the video, the audio and
   every clip), once no other dub on the list uses it; it used to stay for good.
 

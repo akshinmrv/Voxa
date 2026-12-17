@@ -25,6 +25,9 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: pip install ruff
       - run: ruff check .
+      # The install commands name voxa-dub (voxa on PyPI is someone else's), and the links
+      # in the documents lead to files that are there.
+      - run: python scripts/check_docs.py
 
   test:
     name: pytest (py${{ matrix.python-version }})
