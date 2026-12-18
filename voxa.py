@@ -1409,6 +1409,7 @@ class RunMetrics:
         self.work_dir: Optional[Path] = None
         self.media_seconds: Optional[float] = None
         self.device: Optional[str] = None          # the one transcription ran on
+        self.synthesis: Optional[Dict] = None      # what synthesize_timeline saw (note_synthesis)
         self._open: Optional[Tuple[str, float, bool]] = None
 
     def on_line(self, line: str) -> None:
@@ -1428,10 +1429,29 @@ class RunMetrics:
                              **({"skipped": True} if skipped else {})}
         self._open = None
 
+    def note_synthesis(self, lines: int, lags_ms: Sequence[float], flagged: Optional[int],
+                       checked: int) -> None:
+        """The voiced lines, how late each was placed against its source (drift) and, with
+        the quality gate, how many it flagged of those it checked."""
+        lags = sorted(max(0.0, float(x)) for x in lags_ms)
+        median = None
+        if lags:
+            mid = len(lags) // 2
+            median = lags[mid] if len(lags) % 2 else (lags[mid - 1] + lags[mid]) / 2
+        self.synthesis = {
+            "lines": int(lines),
+            "drift_ms": {"median": round(median) if median is not None else None,
+                         "max": round(lags[-1]) if lags else None},
+            "flagged": flagged, "checked": int(checked),
+        }
+
     def report(self, status: Optional[int], args=None) -> Dict:
         self._close()
         total = round(self.clock() - self.started, 2)
         media = self.media_seconds
+        synth = self.synthesis or {}
+        voiced = synth.get("lines")
+        synth_s = (self.stages.get("synthesis") or {}).get("seconds")
         return {
             "voxa": __version__, "status": "done" if status == 0 else "failed",
             "stages": self.stages, "total_seconds": total,
@@ -1443,6 +1463,12 @@ class RunMetrics:
             "whisper_model": getattr(args, "whisper_model", None),
             "translator": getattr(args, "translator", None),
             "tts": getattr(args, "tts", None), "target_lang": getattr(args, "target_lang", None),
+            "lines": voiced,
+            "sec_per_line": (round(synth_s / voiced, 3)
+                             if voiced and synth_s is not None
+                             and not self.stages["synthesis"].get("skipped") else None),
+            "drift_ms": synth.get("drift_ms"),
+            "flagged": synth.get("flagged"), "checked": synth.get("checked"),
             "finished": datetime.now().isoformat(timespec="seconds"),
         }
 
@@ -1457,6 +1483,10 @@ class RunMetrics:
         except OSError:
             return None
         return path
+
+
+# The RunMetrics of the run in progress, for the synthesis loop to report into.
+_ACTIVE_METRICS: Optional[RunMetrics] = None
 
 
 class StateManager:
@@ -4260,6 +4290,7 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
     timeline_ms = 0.0          # how long the dub's track is so far
     prev_end: Optional[float] = None
     max_lag = 0.0
+    lags: List[float] = []      # each placed line: how much later than its source onset
     gave_up = False
 
     def _drop(i: int) -> None:
@@ -4378,6 +4409,7 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
         concat_list.append(f"file '{placed}'")
         temp_files.append(str(placed))
         max_lag = max(max_lag, timeline_ms - onset)
+        lags.append(timeline_ms - onset)
         timeline_ms += _clip_ms(placed)
         prev_end = timeline_ms
         generated += 1
@@ -4417,6 +4449,10 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
     _log_sync_drift(max_lag, engine)
     if quality_gate:
         log_quality_report(scores, engine)
+    if _ACTIVE_METRICS is not None:
+        _ACTIVE_METRICS.note_synthesis(
+            generated, lags, sum(1 for s in scores if not s["ok"]) if quality_gate else None,
+            len(scores))
     return generated
 
 
@@ -5802,17 +5838,21 @@ def _assemble_final_video(video_path, voiceover_path, output_file,
 async def process_video(video_path: str, args, logger: Logger):
     """The pipeline for one video, timed: its steps, memory and speed go to
     <video>_work/metrics.json when it ends, also when it fails."""
+    global _ACTIVE_METRICS
     metrics = RunMetrics()
     previous = getattr(logger, "metrics", None)
+    previous_active = _ACTIVE_METRICS
     try:
         logger.metrics = metrics
     except AttributeError:
         pass
+    _ACTIVE_METRICS = metrics
     status = None
     try:
         status = await _process_video(video_path, args, logger, metrics)
         return status
     finally:
+        _ACTIVE_METRICS = previous_active
         try:
             logger.metrics = previous
         except AttributeError:

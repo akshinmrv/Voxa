@@ -89,3 +89,7 @@ voxa_ui/static/
 
 # Marketing and outreach plans (creator names, contacts, tracker) — private, never committed.
 docs/marketing/
+
+# Benchmark videos and runs (benchmarks/README.md)
+benchmarks/media/
+benchmarks/work/

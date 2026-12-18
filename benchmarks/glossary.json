@@ -1,0 +1,15 @@
+{
+  "about": "Fifty names that a translation should leave as they are. Each is said in benchmarks/script_en.txt; run.py counts how many of their uses survive translation, and how many transcription heard.",
+  "terms": [
+    "Voxa", "Whisper", "FFmpeg", "PyTorch", "CUDA",
+    "NVIDIA", "GitHub", "Docker", "Kubernetes", "Python",
+    "Linux", "Ubuntu", "Windows", "macOS", "Chatterbox",
+    "Piper", "Ollama", "Gemini", "OpenAI", "Hugging Face",
+    "FastAPI", "JSON", "GPU", "CPU", "API",
+    "HTTP", "MP4", "YouTube", "Google Drive", "Dropbox",
+    "Zoom", "Slack", "Excel", "PowerPoint", "Blender",
+    "Audacity", "OBS Studio", "Raspberry Pi", "Arduino", "Spotify",
+    "Netflix", "Wikipedia", "Firefox", "Visual Studio Code", "Jupyter",
+    "TensorFlow", "Anthropic", "DeepL", "Mozilla", "Microsoft Edge"
+  ]
+}

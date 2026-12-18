@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`benchmarks/`, a performance benchmark** (docs/AUDIT-2026-12-08.md, section 7). Three
+  English test videos of about 3, 10 and 30 minutes, made from a script written for it.
+  `run.py` runs one dub, three at once using every core, and three at once with the thread
+  budget. Each run records the steps' times, seconds per line, drift, quality-gate flags,
+  memory, GPU use, CPU throttling and threads. It also counts how many of 50 names in a
+  glossary transcription heard and translation kept. `run.py report` puts the runs side by
+  side in `benchmarks/REPORT.md`.
+- `metrics.json` also has the lines a run voiced, the seconds per line, the median and worst
+  drift, and how many lines the quality gate flagged.
+
 ## [2.4.0] - 2026-12-18
 
 ### Added

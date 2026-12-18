@@ -1,0 +1,37 @@
+{
+  "videos": [
+    {
+      "id": "talk-03m",
+      "file": "media/talk-03m.mp4",
+      "sha256": "0f3238bd8cf33d81d8d86efe694e991b313bf18820d1328c970d3b8693877416",
+      "seconds": 184.22,
+      "lines": 34,
+      "language": "en",
+      "speakers": 1,
+      "reference": "media/talk-03m.lines.json",
+      "source": "benchmarks/script_en.txt read by Microsoft Edge en-US-AndrewNeural (edge-tts); slides drawn by benchmarks/make_media.py. Made for this benchmark."
+    },
+    {
+      "id": "talk-10m",
+      "file": "media/talk-10m.mp4",
+      "sha256": "8a2ad569bcb2ee726ab63dcb6df6f4a74296c3090ecc43774d7034046e3f358e",
+      "seconds": 601.72,
+      "lines": 116,
+      "language": "en",
+      "speakers": 1,
+      "reference": "media/talk-10m.lines.json",
+      "source": "benchmarks/script_en.txt read by Microsoft Edge en-US-AndrewNeural (edge-tts); slides drawn by benchmarks/make_media.py. Made for this benchmark."
+    },
+    {
+      "id": "talk-30m",
+      "file": "media/talk-30m.mp4",
+      "sha256": "064c37552b91b7d1321142b04ae96b7f03f745faac39c050b66d5aed0e301804",
+      "seconds": 1794.7,
+      "lines": 334,
+      "language": "en",
+      "speakers": 1,
+      "reference": "media/talk-30m.lines.json",
+      "source": "benchmarks/script_en.txt read by Microsoft Edge en-US-AndrewNeural (edge-tts); slides drawn by benchmarks/make_media.py. Made for this benchmark."
+    }
+  ]
+}

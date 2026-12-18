@@ -1,0 +1,356 @@
+# How a video gets dubbed | A talk written for Voxa's benchmarks
+Hello, and thank you for watching this talk about dubbing video with open tools.
+Everything you hear was written for Voxa's benchmarks, and the voice you hear is synthetic.
+Over the next half hour, I want to walk through what happens between a video in one language and the same video in another.
+We will meet a lot of names along the way, from Whisper and FFmpeg to Docker and Kubernetes.
+Some of them are programs, some are companies, and some are file formats.
+A good translation keeps every one of those names exactly as it is.
+If a translator turns Whisper into an ordinary word for a quiet voice, the viewer loses the thread.
+So while you listen, notice how often a proper name carries the meaning of a sentence.
+Let us start with the simplest question: what is a dub?
+A dub replaces the speech in a video with speech in another language.
+The pictures stay the same, the music stays the same, and only the voice changes.
+That sounds easy, but every step hides a small problem.
+The new voice has to start when the old one started.
+It has to finish before the next person speaks.
+And it has to say the right words, including the names.
+# The tools on the desk | Programs we will mention
+Before we go further, let me introduce the tools that appear in this talk.
+Voxa is a dubbing program written in Python.
+It runs on Linux, on Windows, and on macOS.
+On Linux, many people use Ubuntu, because it is common on servers and on laptops.
+Voxa leans on FFmpeg for every audio and video operation.
+FFmpeg reads an MP4 file, pulls out the sound, and later puts the new sound back.
+For listening, Voxa uses Whisper, a speech recognition model released by OpenAI.
+Whisper runs on PyTorch, and PyTorch can use a graphics card through CUDA.
+When there is no NVIDIA card, PyTorch falls back to the CPU.
+The CPU is slower, but it works everywhere, even on a Raspberry Pi.
+For speaking, Voxa can use several voices, such as Piper, Chatterbox, and the voices behind Microsoft Edge.
+For translating, it can use a local model through Ollama, or a service such as DeepL, Gemini, or a model from Anthropic.
+Many of these models are downloaded from Hugging Face, which hosts them for free.
+The source code lives on GitHub, and a ready image is published for Docker.
+The console that you click through is served by FastAPI, and it talks to the browser with JSON over HTTP.
+That is a long list, and we will come back to each name in turn.
+# Step one: the sound | Pulling audio out of the video
+The first step of a dub has nothing to do with language.
+We need the sound on its own, so FFmpeg extracts it from the MP4 file.
+A typical video carries audio compressed with a codec, and FFmpeg turns it into plain samples.
+Voxa asks for a single channel at sixteen thousand samples per second, because that is what Whisper expects.
+This step is fast, usually a few seconds even for an hour of video.
+If the video came from YouTube or from a link, it has to be downloaded first.
+Some people keep their recordings in Google Drive or in Dropbox, and fetch them before a run.
+A meeting recorded in Zoom arrives as an MP4 file as well, so the same step applies.
+A screen recording made with OBS Studio is no different.
+Once the sound is out, Voxa may clean it.
+Background noise, a humming fan, or music under the voice can confuse recognition.
+A tool can separate the voice from the music, so that Whisper hears only speech.
+The separated music is kept, because the finished dub should still have it.
+People who edit audio by hand often do the same thing in Audacity, one click at a time.
+Here it happens automatically, and the result is saved, so a second run does not repeat it.
+That idea, saving each step so it never runs twice, will come back several times.
+# Step two: listening | What Whisper hears
+Now comes recognition, the step that turns sound into text.
+Whisper listens to thirty seconds at a time and writes down what it hears.
+It also reports when each word started and ended, and those times matter later.
+Whisper comes in several sizes, from tiny to large.
+A tiny model runs quickly on a CPU, but it makes many mistakes.
+A large model makes fewer mistakes, but it needs a GPU to run at a useful speed.
+Voxa uses a model called turbo by default, which sits in between.
+On a laptop CPU, turbo is slow but accurate, and on an NVIDIA GPU with CUDA it is fast and accurate.
+Recognition is where names often go wrong first.
+Whisper has heard the word Python many times, so it writes it correctly.
+A rarer name, such as Ollama or Chatterbox, may come out spelled in a strange way.
+A name like FFmpeg may come out as separate letters.
+This benchmark counts how many of fifty names Whisper writes down correctly.
+That number tells us whether a mistake in the final dub started in the listening step or in the translation step.
+After recognition, Voxa joins short pieces into whole sentences, because a translator needs whole sentences.
+It also keeps the start and end time of each sentence, so the new voice knows where to go.
+# Step three: translating | Words that must not change
+Translation is the step people think of first, and it is the one with the most traps.
+A translator sees a sentence and writes the same idea in another language.
+Most words should change, because that is the point.
+But names should stay exactly as they are.
+Windows is the name of a product, not a word about glass in a wall.
+Zoom is the name of a meeting program, not a camera movement.
+Slack is a chat program, and Excel is a spreadsheet, and neither should be translated.
+Blender is a program for three dimensional art, not a kitchen machine.
+Piper is the name of a voice engine, and Whisper is the name of a model.
+A careful human translator knows this, and a good machine translator usually does too.
+Usually is not always, and that is why this benchmark keeps a glossary.
+The glossary lists fifty names, and for each run we count how many survive translation unchanged.
+A local model running in Ollama can be told about the glossary in its instructions.
+A service such as DeepL has its own glossary feature.
+A large model from OpenAI, Gemini, or Anthropic can be asked to keep certain words.
+Whichever translator you use, the count tells you how often it forgot.
+There is a second trap in translation, and it is length.
+The same sentence can be much longer in German than in English.
+If the new sentence is too long, it will not fit into the time the speaker took.
+So after translating, Voxa checks the length of every line against its time.
+# Step four: speaking | Turning text back into a voice
+Now we have translated text, and we need a voice to say it.
+This is called speech synthesis, and there are many engines for it.
+Piper is small and fast, and it runs well on a CPU, even on a Raspberry Pi.
+The voices behind Microsoft Edge are free to use over the internet, and they sound natural.
+Chatterbox can copy the voice of the original speaker from a short sample.
+Copying a voice needs much more computing power, so it is best done on a GPU.
+A model like that is written in PyTorch and downloaded from Hugging Face the first time it runs.
+Voxa keeps each engine in its own environment, so their Python packages never clash.
+It talks to each engine through a small worker that reads JSON lines and answers with audio files.
+Every sentence becomes one short clip.
+Each clip is checked before it is used.
+Voxa makes sure it is not silent, and that it is long enough for its words.
+With the quality gate turned on, Whisper listens to the clip and compares the words to the text.
+If the engine said something else, the clip is made again.
+This is slow, but it catches the worst mistakes before anyone hears them.
+The benchmark records how many clips the gate flagged, so we can compare engines fairly.
+# Step five: timing | Keeping every line in sync
+A clip that sounds right can still arrive at the wrong time.
+Each new line should start where the original line started.
+If a clip is longer than its slot, Voxa can play it a little faster.
+It never plays a clip more than a little faster, because a rushed voice sounds wrong.
+If even that is not enough, the translator is asked for a shorter version of the line.
+If the line is still too long, the next line has to wait.
+That waiting is called drift, and it adds up.
+A drift of a few hundred milliseconds is hard to hear.
+A drift of a second or more makes the lips and the voice disagree.
+So the benchmark measures drift for every line, and reports the median and the worst.
+The median tells us how a typical line behaves.
+The worst tells us whether one long sentence pushed everything after it out of place.
+Timing is where languages differ most.
+A language with long words, such as German, drifts more than a compact one.
+A careful translator that chooses shorter words keeps the drift low.
+This is why translation and timing cannot be judged separately.
+# Step six: putting it together | One finished file
+When every clip is placed, Voxa joins them into one long track.
+FFmpeg mixes that track with the music and background that were kept earlier.
+The original speech is lowered or removed, so the two voices do not compete.
+Then FFmpeg writes a new MP4 file with the same pictures and the new sound.
+The pictures are copied, not encoded again, so this step is quick.
+Subtitles can be added at the same time, either as a separate track or burned into the picture.
+A separate track can be switched off by the viewer in a player such as Firefox or Microsoft Edge.
+Burned subtitles are always visible, which helps on sites that ignore subtitle tracks.
+The finished file can be uploaded to YouTube, shared on Slack, or stored in Google Drive.
+Some people play the result on Netflix style players at home, built with a Raspberry Pi.
+Others drop the video into a PowerPoint slide for a lesson.
+Whatever happens next, the file is an ordinary MP4 that any player understands.
+# Where the time goes | Measuring a dub
+So far we have talked about what happens, and now we turn to how long it takes.
+Each of the seven steps takes a different share of the time.
+Extracting audio takes seconds.
+Cleaning audio takes longer, especially when music is separated from speech.
+Recognition with Whisper can take minutes on a CPU and much less on a GPU.
+Translation depends on the service, and a local model in Ollama is limited by the machine.
+Speech synthesis is usually the longest step, especially when a voice is cloned.
+Putting the file together is quick again.
+Voxa writes all of these times to a small JSON file at the end of every run.
+The file also records the peak memory, the device, and how many threads the models used.
+This benchmark reads that file, so it never has to guess from log messages.
+It also records how busy the GPU was, using a tool from NVIDIA that samples it every few seconds.
+On Linux, it reads how often the operating system had to hold the program back because it used more CPU than it was allowed.
+That number matters inside Docker and Kubernetes, where each container has a limit.
+A program that starts too many threads in a small container wastes time waiting for its turn.
+Voxa now gives each dub a share of the CPU instead of letting every dub take all of it.
+# Running many dubs at once | Sharing one machine
+A server that dubs one video at a time is easy to reason about.
+A server that dubs three at once is more interesting.
+Three dubs can share one GPU, but each of them loads its own copy of the models.
+Loading Whisper three times uses three times the memory.
+Loading a voice model three times may not fit at all.
+On the CPU side, three dubs that each start one thread per core will fight over the cores.
+The operating system switches between them constantly, and all three slow down.
+This benchmark has a scenario for exactly that case.
+In one scenario, a single dub runs alone.
+In the next, three dubs run together, and each uses every core.
+In the third, three dubs run together, and each uses its share of the cores.
+Comparing the second and the third shows what sharing the CPU is worth.
+A later scenario will share one copy of each model between the dubs, and send them work in batches.
+That one is not built yet, so the benchmark marks it as unavailable instead of inventing a number.
+Every number in the report has to come from a real run.
+Nothing is estimated, and nothing is copied from another machine.
+# The machines | Where these numbers come from
+A benchmark is only as honest as its description of the machine.
+So each result records the operating system, the processor, the graphics card, and the version of every tool.
+A run on a laptop with Windows and no graphics card is useful for checking that the harness works.
+A run on a rented server with Ubuntu and an NVIDIA card is useful for real speed numbers.
+The two should never be mixed in one table.
+Many people rent such servers by the hour, start a Docker image, and run the whole benchmark at once.
+The image already contains Python, PyTorch, FFmpeg, and Voxa, so nothing has to be installed by hand.
+Inside the container, Kubernetes or a similar system may limit how much CPU the container can use.
+That limit is exactly what the throttling counter measures.
+On a desktop, people often follow the numbers live in a Jupyter notebook, or open the JSON files in Visual Studio Code.
+Some paste the tables into Excel to draw charts.
+Whatever tool you use, keep the raw files, because a chart can hide what a table shows.
+# The test videos | Made for this benchmark
+The videos in this benchmark were made for it, from a script like the one you are hearing now.
+A synthetic voice reads the script, and simple slides show the title of each part.
+That means anyone can use them, share them, and run the benchmark again.
+There are three lengths: about three minutes, about ten minutes, and about thirty minutes.
+The short one is for quick checks after a change.
+The middle one shows how the steps scale.
+The long one shows what happens when a server works for half an hour without a break.
+Each file is identified by a fingerprint, so a result always says exactly which video it measured.
+A synthetic voice is easier to understand than a real person in a noisy room.
+So the recognition numbers here are better than you should expect from real recordings.
+The speed numbers, on the other hand, behave the same way for real and synthetic speech.
+That is why this benchmark is mainly about time, memory, timing drift, and names.
+For accuracy on real speech, there are public test sets read by many different people.
+Wikipedia lists several of them, and most come with clear licences.
+# Names, again | Why a glossary matters
+Let us return to names, because they decide whether a viewer trusts a dub.
+Imagine a tutorial about Blender in which the program is called a kitchen mixer.
+Imagine a lesson about Python in which the language becomes a snake.
+Imagine a talk about Spotify, Netflix, or Mozilla in which the company names are translated word by word.
+Each of those mistakes is small, but each one tells the viewer that a machine did the work without care.
+A glossary is a short list that says which words must never change.
+It is easy to write and easy to check.
+This benchmark checks it in two places.
+First, it checks whether Whisper wrote the name correctly when it listened.
+Second, it checks whether the translator kept the name when it translated.
+If a name is lost in the first place, no translator can bring it back.
+If it survives the first place and is lost in the second, the translator needs to be told about the glossary.
+Programs for electronics such as Arduino, for data such as TensorFlow and Jupyter, and for writing code such as Visual Studio Code all have names that look like ordinary words to a careless translator.
+So do GitHub, Docker, and FastAPI, though they are a little harder to mistake.
+The acronyms are easier: API, CPU, GPU, HTTP, and JSON are almost never translated.
+But even those can be expanded into long phrases, which makes a line longer and pushes the timing.
+# What a good result looks like | Reading the report
+At the end of a run, the benchmark writes one JSON file per scenario and one table that compares them.
+The table shows the time of every step, the total time, and the time per minute of video.
+It shows how many seconds each line took to synthesize.
+It shows how busy the GPU was on average, and at its busiest.
+It shows how often the CPU was throttled, and how many threads were running.
+It shows how many clips the quality gate flagged, and the median and worst drift.
+And it shows the share of names that survived listening and translation.
+Each number is compared with the first scenario, as a percentage.
+A good change makes the time go down without making the drift or the names worse.
+A change that makes the dub faster but loses names is not an improvement.
+A change that keeps everything the same but uses less memory is an improvement, because it lets more dubs run at once.
+That is the whole idea: measure first, change one thing, and measure again.
+# A day in a small studio | How people really work
+Let me describe how a small team might dub a course today.
+The teacher records each lesson with OBS Studio, with slides from PowerPoint on the screen.
+The recordings go into a shared Dropbox folder at the end of the day.
+Someone trims the start and the end of each file, and removes a cough or two in Audacity.
+The cleaned files are copied to a server that runs Voxa inside Docker.
+The server picks up each new MP4 file, and dubs it into three languages overnight.
+In the morning, the team listens to the results, and fixes the lines that sound wrong.
+Voxa can stop after translation, so a person can read every line before any voice is made.
+A reviewer changes a word here and there, and the voice is made only for the lines that changed.
+The finished videos go back into Dropbox, and from there into the course platform.
+The team keeps a short glossary of product names, so the reviewer does not have to fix the same name every week.
+On a busy week, the server dubs twenty lessons, and the timing report shows which ones drifted.
+Most weeks, nobody touches the server at all.
+That is the kind of work a benchmark should describe: many ordinary files, one after another, for hours.
+A demo of one short clip tells you very little about a night like that.
+# Small machines | Dubbing without a data centre
+Not everybody has a rented server with a graphics card.
+Many people run Voxa on a laptop with Windows, or on a Mac with macOS.
+On a Mac with Apple silicon, PyTorch can use the graphics part of the chip, though some models still run on the CPU.
+On a laptop, the CPU does all the work, and patience is part of the plan.
+A ten minute video may take an hour on a laptop with a small voice like Piper.
+With a cloned voice, the same video may take most of a day.
+A Raspberry Pi can run the smallest Whisper model and Piper, slowly but steadily.
+People who build gadgets with an Arduino sometimes pair it with a Raspberry Pi for exactly this kind of speech work.
+Small machines teach a useful lesson: every second of waste is visible.
+A program that starts too many threads on four cores makes a small machine crawl.
+A program that loads a model twice may not fit in memory at all.
+So the habits that help on a small machine also help on a big server that runs many dubs at once.
+# Services and their limits | When the internet is involved
+Some steps can use a service on the internet instead of a local model.
+A translation service is reached through an API, which is a defined way for one program to ask another for work.
+Each API has limits, such as how many requests you may send in a minute.
+A free service may also refuse requests from a busy network without warning.
+Voxa checks the free services before a dub starts, so a refusal does not stop the dub halfway.
+It can also run fully offline, with Ollama translating and Piper speaking.
+Offline mode matters for people who cannot send their recordings to anyone else.
+It also makes benchmarks fairer, because a slow network cannot hide inside the numbers.
+Projects such as Mozilla Common Voice collect recordings that people donate, and they show how much speech data matters.
+Wikipedia itself has been read aloud by volunteers in many languages.
+Models trained with TensorFlow and PyTorch learn from such collections.
+A music service like Spotify, or a video service like Netflix, faces the same problems at a much larger scale.
+They dub and subtitle thousands of hours, and every name in every title has to be right.
+A browser such as Firefox can play the results, with the subtitle track switched on or off.
+# Mistakes worth remembering | What the numbers have caught
+Measuring carefully has already caught real problems in Voxa.
+Once, a change made the default listening model smaller to save time.
+The benchmark showed that the smaller model got most words wrong in Azerbaijani.
+The change was reverted, and the larger model became the default again.
+Another time, two dubs running together each started one thread per core.
+On an eight core machine, that meant sixteen busy threads on eight cores, and both dubs slowed down.
+Giving each dub half of the cores made both of them faster.
+A third time, a voice engine kept an old clip after its line had changed, and said the old words.
+The timing report looked fine, but the quality gate caught the mismatch.
+Each of these mistakes would have been easy to miss by listening to one short demo.
+Each of them was obvious in a table of numbers from a long, boring run.
+That is the reason this benchmark exists, and the reason it insists on real runs.
+# Voices and who they belong to | Cloning with care
+Copying a voice is the most impressive part of a modern dub, and the one that needs the most care.
+A model such as Chatterbox needs only a few seconds of someone speaking to imitate them.
+That is wonderful when the speaker agreed, and harmful when they did not.
+So a responsible workflow starts with a simple question: whose voice is this, and did they say yes?
+For a teacher dubbing their own course, the answer is easy.
+For a clip downloaded from YouTube, the answer is usually no.
+Voxa keeps a small library of voices that the user added on purpose.
+Each voice in the library is a short, clean recording, between three and thirty seconds long.
+A clean recording matters more than a long one.
+Music, echo, or a second person in the background all end up in the copied voice.
+People often record the sample with Audacity or OBS Studio, in a quiet room, with the microphone close.
+Then they listen to a short preview before dubbing a whole video.
+If the preview sounds wrong, the full dub will sound wrong too, only for longer.
+The quality gate cannot judge whether a voice sounds like the right person.
+It can only check whether the words are right.
+That judgment stays with a human, and it should.
+# Languages and their surprises | What changes from one to the next
+Every language brings its own small surprises to a dub.
+German builds long words by joining short ones, so a single line can grow by a third.
+Turkish and Azerbaijani add endings to names, so Whisper becomes Whisper with a suffix after an apostrophe.
+A glossary check has to allow for that, or it would count a correct translation as a mistake.
+Spanish and French tend to need more syllables than English for the same idea.
+Japanese and Chinese often need fewer characters, but the speech is not always shorter.
+Some languages have many good voices to choose from, and some have only one or two.
+For a language with few voices, Piper or the voices behind Microsoft Edge may be the only free choice.
+Whisper hears some languages much better than others.
+It is excellent in English, Spanish, and German, and weaker in languages with less training data.
+For those, a larger Whisper model is worth the extra time, especially on a GPU.
+Translation services differ too.
+DeepL is strong in European languages, while a large model from OpenAI, Gemini, or Anthropic covers more of the world.
+A local model in Ollama is private and free, but small models struggle with rare languages.
+The benchmark keeps the language fixed within a table, so that these differences never hide inside a comparison.
+When you compare two languages, compare two tables, not two rows.
+# Keeping the benchmark honest | Rules for the numbers
+A benchmark is a promise that the numbers mean what they say.
+That promise is easy to break by accident.
+If one run uses a warm cache and the next starts cold, the second looks slower for no real reason.
+So every dub in this benchmark starts in an empty folder, with a fresh copy of the video.
+If one run happens while the machine is busy with something else, it looks slower too.
+So the scenarios run one after another, never two at the same time.
+If a translation service is slow one afternoon, the speed numbers would include its mood.
+So the translation is made once, kept in a file, and every scenario voices the same file.
+If the videos change, the results stop being comparable.
+So each video is identified by its fingerprint, and the harness refuses a file that does not match.
+If a measurement is not possible on a machine, it is written down as missing, not as zero.
+A laptop without an NVIDIA card has no GPU numbers, and that is fine.
+A container without a CPU limit has no throttling to report, and that is fine too.
+What is not fine is a number that nobody measured.
+Those rules are dull, and that is the point.
+A dull benchmark is one you can believe.
+There is one more rule, and it is about patience.
+A single run can be unlucky, because a disk was slow or a download stalled.
+So a careful study runs each scenario more than once, and looks at how much the numbers move.
+If two runs of the same scenario differ by ten percent, a five percent improvement means nothing.
+If they differ by one percent, a five percent improvement is real.
+The report keeps the latest run of each scenario, and the result files keep every run.
+Looking at all of them, in a notebook or a spreadsheet, shows how steady the machine was.
+It also shows when something changed that nobody planned, such as a driver update.
+Write those changes down, next to the results, while you still remember them.
+A month later, nobody will.
+# Closing | Thank you for listening
+We have followed a video from its sound, through Whisper, through translation, through a synthetic voice, and back into an MP4 file.
+Along the way we met FFmpeg, PyTorch, CUDA, Ollama, Piper, Chatterbox, and many others.
+We saw that names must survive every step, and that timing depends on translation as much as on the voice.
+We saw that a server running several dubs must share its CPU and its GPU with care.
+And we saw how this benchmark measures each of those things without guessing.
+If you want to run it yourself, the instructions are in the benchmarks folder of the Voxa repository on GitHub.
+You will need Python, FFmpeg, and some patience for the long video.
+On a machine with an NVIDIA card, the whole set finishes much sooner.
+Please keep the result files, and note the machine you used.
+Thank you for listening, and happy dubbing.
