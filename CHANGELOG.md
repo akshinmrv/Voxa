@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `voxa clean [folder] [--older-than DAYS]` lists the `<video>_work` folders the command line
   left (only those with Voxa's `state.json` in them) and their size; `--yes` deletes them.
 - Settings → Performance sets the largest video the console takes (20 GB unless changed).
+- **Every run writes `<video>_work/metrics.json`**, a failed one too: how long each of the
+  seven steps took (those taken from an earlier run or a given file marked `skipped`), the
+  total against the video's length, peak memory and, on CUDA, peak GPU memory, the device and
+  the threads.
+- **A dub takes its share of the CPU.** Its models use the cores divided among the dubs the
+  console runs at once, where before each took them all and they fought over them;
+  `--threads N` sets the number, and an `OMP_NUM_THREADS` you set is kept. `voxa doctor`
+  shows it.
 
 ### Changed
 

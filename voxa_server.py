@@ -741,7 +741,10 @@ async def _run_steps(job: Job) -> None:
 
         # Force UTF-8 in the child so its emoji log lines encode to the pipe on any
         # console codepage (Windows defaults to a legacy ANSI codepage otherwise).
-        env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8",
+               # So each dub takes its share of the cores, not all of them (voxa's
+               # thread_budget), when Settings let several run at once.
+               "VOXA_PARALLEL_JOBS": str(max_concurrent_jobs(current_settings))}
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd,

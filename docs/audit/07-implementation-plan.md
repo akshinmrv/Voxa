@@ -126,6 +126,14 @@ sitat gətirir). `tests/test_check_docs.py` (3), CI lint job-unda addım.
 - `voxa doctor` thread büdcəsini göstərir.
 - Xarici auditin Phase 0 baza ölçməsi bu metrikalarla aparıla bilir.
 
+**Vəziyyət (2026-12-18): görüldü.** `thread_budget`/`apply_thread_budget` (nüvələr ÷ `VOXA_PARALLEL_JOBS`, server
+`maxConcurrentJobs`-dan ötürür; `--threads`; `OMP_NUM_THREADS`/`MKL_NUM_THREADS` yalnız qoyulmayıbsa yazılır),
+`RunMetrics` → `metrics.json` (mərhələlər `[n/7]` sətirlərindən, `skipped` işarəsi, RTF, pik RAM — Windows-da
+`GetProcessMemoryInfo`, başqa yerdə `resource` — pik VRAM, cihaz, thread). `voxa doctor` "Threads" sətri.
+`tests/test_threads_metrics.py` (15). Canlı: 19.4 s demo, CPU, small: 4 thread 37.5 s / 12 thread 29.7 s transkripsiya,
+pik 1.9 GB; təkrar işdə 6 mərhələ `skipped`, cəmi 1.4 s. Qeyd: mühərrik worker-lərinin (ayrı proseslər) yaddaşı
+`peak_memory_mb`-a daxil deyil.
+
 ---
 
 ## WP-07 · Xidmət sağlamlığı və offline rejim 🟠

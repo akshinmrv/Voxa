@@ -1277,6 +1277,8 @@ class Logger:
             h.setFormatter(formatter)
 
         self.logger = _LOG
+        # The run's RunMetrics while process_video runs: it hears the [n/7] lines.
+        self.metrics: Optional["RunMetrics"] = None
         self.logger.setLevel(level)
         for h in list(self.logger.handlers):   # a batch run reconfigures within one process
             self.logger.removeHandler(h)
@@ -1290,10 +1292,171 @@ class Logger:
             for h in handlers:
                 root.addHandler(h)
 
-    def info(self, msg): self.logger.info(msg)
+    def info(self, msg):
+        if self.metrics is not None:
+            self.metrics.on_line(str(msg))
+        self.logger.info(msg)
+
     def warning(self, msg): self.logger.warning(msg)
     def error(self, msg): self.logger.error(msg)
     def debug(self, msg): self.logger.debug(msg)
+
+
+# ── Threads and metrics (audit WP-06) ──
+THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+def thread_budget(cpus: Optional[int], jobs: int = 1, asked: Optional[int] = None) -> int:
+    """How many threads one run's models may use: what --threads asks, else this machine's
+    cores shared among the dubs running at once (VOXA_PARALLEL_JOBS, which voxa serve
+    sets). Pure."""
+    if asked:
+        return max(1, int(asked))
+    return max(1, (cpus or 1) // max(1, int(jobs or 1)))
+
+
+def apply_thread_budget(asked: Optional[int] = None, environ=None) -> Tuple[int, str]:
+    """Set the run's thread budget for torch, and for the processes it starts (the engines,
+    through OMP_NUM_THREADS and MKL_NUM_THREADS) when those aren't set already: a value the
+    user set is never overwritten, and with no --threads it is the budget. Returns the
+    threads and where the number came from."""
+    environ = os.environ if environ is None else environ
+    preset = environ.get("OMP_NUM_THREADS", "")
+    if preset and not asked:
+        try:
+            threads, source = max(1, int(preset)), "OMP_NUM_THREADS"
+        except ValueError:
+            threads, source = thread_budget(os.cpu_count()), "cores"
+    else:
+        try:
+            jobs = max(1, int(environ.get("VOXA_PARALLEL_JOBS") or 1))
+        except ValueError:
+            jobs = 1
+        threads = thread_budget(os.cpu_count(), jobs, asked)
+        source = ("--threads" if asked else
+                  f"{os.cpu_count() or 1} cores" + (f" / {jobs} dubs at once" if jobs > 1 else ""))
+        for name in THREAD_ENV:
+            environ.setdefault(name, str(threads))
+    if torch is not None:
+        try:
+            torch.set_num_threads(threads)
+        except Exception:
+            pass
+    return threads, source
+
+
+def peak_memory_mb() -> Optional[float]:
+    """This process's peak resident memory so far, in MB (None where it can't be read)."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            class _Counters(ctypes.Structure):
+                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                            ("PeakWorkingSetSize", ctypes.c_size_t),
+                            ("WorkingSetSize", ctypes.c_size_t),
+                            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                            ("PagefileUsage", ctypes.c_size_t),
+                            ("PeakPagefileUsage", ctypes.c_size_t)]
+            counters = _Counters()
+            counters.cb = ctypes.sizeof(_Counters)
+            # Typed on a WinDLL of its own: untyped, the call fails on 64-bit Windows, and
+            # typing ctypes.windll's shared function would change it for everyone.
+            read = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+            read.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+            read.restype = wintypes.BOOL
+            this_process = wintypes.HANDLE(-1)          # GetCurrentProcess's pseudo-handle
+            if not read(this_process, ctypes.byref(counters), counters.cb):
+                return None
+            return round(counters.PeakWorkingSetSize / 2 ** 20, 1)
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        # Linux counts kilobytes, macOS bytes.
+        return round(peak / (2 ** 20 if sys.platform == "darwin" else 1024), 1)
+    except Exception:
+        return None
+
+
+def peak_vram_mb() -> Optional[float]:
+    """The most GPU memory torch held in this run, in MB, when it used CUDA."""
+    try:
+        if torch is not None and torch.cuda.is_available() and torch.cuda.is_initialized():
+            return round(torch.cuda.max_memory_allocated() / 2 ** 20, 1)
+    except Exception:
+        pass
+    return None
+
+
+STAGE_NAMES = {1: "extract_audio", 2: "clean_audio", 3: "transcription", 4: "merge_sentences",
+               5: "translation", 6: "synthesis", 7: "assembly"}
+_STAGE_LINE = re.compile(r"\s*\[(\d)/7\]")
+
+
+class RunMetrics:
+    """How long each step of one run took and what it used, written to
+    <video>_work/metrics.json when the run ends, a failed one too. A step starts with its
+    [n/7] line, which Logger.info passes on; one taken from an earlier run ("✓ … already
+    completed", given, or skipped) is marked skipped."""
+
+    def __init__(self, clock: Callable[[], float] = time.perf_counter):
+        self.clock = clock
+        self.started = clock()
+        self.stages: Dict[str, Dict] = {}
+        self.work_dir: Optional[Path] = None
+        self.media_seconds: Optional[float] = None
+        self.device: Optional[str] = None          # the one transcription ran on
+        self._open: Optional[Tuple[str, float, bool]] = None
+
+    def on_line(self, line: str) -> None:
+        match = _STAGE_LINE.match(line)
+        if match:
+            self.stage(STAGE_NAMES.get(int(match.group(1)), match.group(1)), skipped="✓" in line)
+
+    def stage(self, name: str, skipped: bool = False) -> None:
+        self._close()
+        self._open = (name, self.clock(), skipped)
+
+    def _close(self) -> None:
+        if self._open is None:
+            return
+        name, began, skipped = self._open
+        self.stages[name] = {"seconds": round(self.clock() - began, 2),
+                             **({"skipped": True} if skipped else {})}
+        self._open = None
+
+    def report(self, status: Optional[int], args=None) -> Dict:
+        self._close()
+        total = round(self.clock() - self.started, 2)
+        media = self.media_seconds
+        return {
+            "voxa": __version__, "status": "done" if status == 0 else "failed",
+            "stages": self.stages, "total_seconds": total,
+            "media_seconds": round(media, 2) if media else None,
+            "rtf": round(total / media, 3) if media else None,
+            "peak_memory_mb": peak_memory_mb(), "peak_vram_mb": peak_vram_mb(),
+            "threads": getattr(args, "threads_used", None),
+            "device": self.device or getattr(args, "device", None),
+            "whisper_model": getattr(args, "whisper_model", None),
+            "translator": getattr(args, "translator", None),
+            "tts": getattr(args, "tts", None), "target_lang": getattr(args, "target_lang", None),
+            "finished": datetime.now().isoformat(timespec="seconds"),
+        }
+
+    def write(self, status: Optional[int], args=None) -> Optional[Path]:
+        if self.work_dir is None or not self.work_dir.is_dir():
+            return None
+        path = self.work_dir / "metrics.json"
+        partial = path.with_suffix(".json.part")
+        try:
+            partial.write_text(json.dumps(self.report(status, args), indent=2), encoding="utf-8")
+            os.replace(partial, path)
+        except OSError:
+            return None
+        return path
 
 
 class StateManager:
@@ -5558,6 +5721,29 @@ def _assemble_final_video(video_path, voiceover_path, output_file,
 
 
 async def process_video(video_path: str, args, logger: Logger):
+    """The pipeline for one video, timed: its steps, memory and speed go to
+    <video>_work/metrics.json when it ends, also when it fails."""
+    metrics = RunMetrics()
+    previous = getattr(logger, "metrics", None)
+    try:
+        logger.metrics = metrics
+    except AttributeError:
+        pass
+    status = None
+    try:
+        status = await _process_video(video_path, args, logger, metrics)
+        return status
+    finally:
+        try:
+            logger.metrics = previous
+        except AttributeError:
+            pass
+        written = metrics.write(status, args)
+        if written is not None:
+            _LOG.debug(f"metrics: {written}")
+
+
+async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMetrics"):
     """Main video processing pipeline"""
     video_path = Path(video_path)
     preview = getattr(args, "preview", None)
@@ -5574,7 +5760,10 @@ async def process_video(video_path: str, args, logger: Logger):
     video_basename = video_path.stem
     work_dir = Path.cwd() / f"{video_basename}_work"
     work_dir.mkdir(exist_ok=True)
+    metrics.work_dir = work_dir
     logger.info(f"📂 Workspace: {work_dir}")
+    if getattr(args, "threads_used", None):
+        logger.info(f"🧵 Threads: {args.threads_used} ({args.threads_from})")
 
     state = StateManager(work_dir)
     if not args.resume:
@@ -5617,6 +5806,7 @@ async def process_video(video_path: str, args, logger: Logger):
     # A single long video shows per-step progress but no overall clock; this gives one. A true
     # "time remaining" is left to the per-segment bars, since step cost varies by engine/hardware.
     src_dur = probe_duration(video_path)
+    metrics.media_seconds = src_dur or None
     if src_dur:
         logger.info(f"📹 Source media: {_format_hms(src_dur)}")
 
@@ -5703,6 +5893,7 @@ async def process_video(video_path: str, args, logger: Logger):
                     + ("GigaAM..." if args.whisper_backend == "gigaam" else
                        f"Whisper ({args.whisper_model}, backend: {args.whisper_backend})..."))
         device = pick_device(getattr(args, "device", "auto"))
+        metrics.device = device
         logger.info(f"⚙️  Using device: {device.upper()}"
                     + (" (experimental)" if device == "mps" else ""))
         try:
@@ -6208,6 +6399,10 @@ Examples:
     parser.add_argument("--quality-gate", action="store_true",
                         help="Score each synthesized segment (ASR round-trip via faster-whisper "
                              "+ artifact/pacing checks) and log a per-job quality report")
+    parser.add_argument("--threads", type=int, default=None, metavar="N",
+                        help="Threads the local models may use (default: the CPU's cores, "
+                             "shared among the dubs voxa serve runs at once; an "
+                             "OMP_NUM_THREADS you set is kept)")
     parser.add_argument("--gate-model", default="auto",
                         help="faster-whisper model for the quality gate's ASR round-trip "
                              "(default: auto, which is base for languages Whisper hears well "
@@ -6422,6 +6617,10 @@ Examples:
               "e.g. --target_lang az: a later release will ask for it.", file=sys.stderr)
         args.target_lang = "ru"
     args.gate_model = gate_model_for(args.target_lang, args.gate_model)
+    if args.threads is not None and args.threads < 1:
+        print("❌ --threads must be 1 or more.", file=sys.stderr)
+        return 1
+    args.threads_used, args.threads_from = apply_thread_budget(args.threads)
 
     # Merge any operator-supplied prices (a JSON string on the CLI, or an object from --config)
     # so the usage summary can estimate translation cost for the models they actually use.
@@ -6964,6 +7163,13 @@ def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]
             "models run on the CPU", "try it with --device mps (experimental)")
     else:
         add("Speed", "GPU", "warn", "none — Whisper and the local voices run on the CPU, slower")
+    cores = os.cpu_count() or 1
+    if os.environ.get("OMP_NUM_THREADS"):
+        add("Speed", "Threads", "ok", f"{os.environ['OMP_NUM_THREADS']} (OMP_NUM_THREADS) "
+            f"of {cores} cores")
+    else:
+        add("Speed", "Threads", "ok", f"{thread_budget(cores)} of {cores} cores for one dub; "
+            f"dubs running at once share them (--threads sets it)")
     if _has_module("faster_whisper"):
         add("Speed", "faster-whisper", "ok", "installed (--whisper-backend faster)")
     else:

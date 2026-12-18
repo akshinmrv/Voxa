@@ -218,6 +218,11 @@ starting over. `voxa clean` lists them with their size, `voxa clean --older-than
 deletes those untouched for a month. In the console, the System page shows what Voxa keeps
 and removes old dubs.
 
+**Speed.** Every run writes `<video>_work/metrics.json`: each step's time, the total against
+the video's length, peak memory, the device and the threads. A run uses all the CPU's cores
+unless `--threads N` says otherwise; the console shares them among the dubs it runs at once,
+and an `OMP_NUM_THREADS` you set wins.
+
 **Logs.** `--log-format json` writes one JSON object per line. `--verbose` adds debug output,
 including third-party libraries.
 
