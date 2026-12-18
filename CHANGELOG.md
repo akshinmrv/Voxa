@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-18
+
 ### Added
 
 - **The console's System page shows what Voxa keeps** (dubs with their work, uploads, the voice
@@ -46,7 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the repository ships.
 - Removing a dub with its files also removes its video's work folder (the video, the audio and
   every clip), once no other dub on the list uses it; it used to stay for good.
-
 - **The console transcribes with Whisper turbo, as the CLI always has, instead of base.** On
   150 Azerbaijani sentences base got 76% of the words wrong, small 49% and turbo 22%, and on a
   laptop CPU turbo took only 6% longer than small. Settings → Translation has a "Whisper model" row for a
@@ -1332,7 +1333,8 @@ version number restarts at 1.0.0 rather than continuing a history nobody can see
 - Synthesis requests are issued sequentially. For network-bound engines this is the main
   remaining performance headroom.
 
-[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/akshinmrv/Voxa/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/akshinmrv/Voxa/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/akshinmrv/Voxa/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/akshinmrv/Voxa/compare/v2.1.1...v2.1.2
