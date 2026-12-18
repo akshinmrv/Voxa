@@ -9,6 +9,7 @@ import type {
   KeysStatus,
   LibraryVoice,
   ProviderTestResult,
+  ServiceStatus,
   SettingsPatch,
   StorageReport,
   UpdateStatus,
@@ -247,6 +248,16 @@ export async function cleanStorage(days: number, dryRun: boolean): Promise<Clean
       body: JSON.stringify({ olderThanDays: days, dryRun }),
     }),
   );
+}
+
+/** Whether Google (when it translates) and Edge (when it speaks) work from here now. */
+export async function getServices(
+  translator: string,
+  tts: string,
+  lang: string,
+): Promise<{ services: ServiceStatus[] }> {
+  const query = new URLSearchParams({ translator, tts, lang });
+  return asJson(await fetch(`${API_BASE}/api/services?${query}`));
 }
 
 export async function getUpdate(): Promise<UpdateStatus> {

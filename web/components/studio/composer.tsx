@@ -12,7 +12,7 @@ import {
   WifiOff,
   Copy as Clone,
 } from "lucide-react";
-import { createJob, getKeys, getOptions, getSettings, uploadVideo } from "@/lib/api";
+import { createJob, getKeys, getOptions, getServices, getSettings, uploadVideo } from "@/lib/api";
 import {
   configFor,
   effectiveConfig,
@@ -194,6 +194,20 @@ export function Composer() {
 
   const translator = options?.translators.find((e) => e.id === config?.translator);
   const engine = options?.ttsEngines.find((e) => e.id === config?.tts);
+  // Google and Edge are free but unofficial: ask whether they work from here before a dub.
+  const checkServices =
+    !!config && !config.offline && (config.translator === "google" || config.tts === "edge");
+  const servicesQuery = useQuery({
+    queryKey: ["services", config?.translator, config?.tts, config?.targetLang],
+    queryFn: () => getServices(config!.translator, config!.tts, config!.targetLang),
+    enabled: checkServices,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const servicesDown = checkServices
+    ? (servicesQuery.data?.services ?? []).filter((s) => !s.ok)
+    : [];
+  const offlineReady = !!options?.offline?.ollama && !!options?.offline?.piper;
   const hasKey = (provider: string) =>
     [...(keysQuery.data?.keys ?? []), ...(keysQuery.data?.speech ?? [])].find(
       (k) => k.provider === provider,
@@ -383,6 +397,31 @@ export function Composer() {
         </Section>
 
         <Section n={2} id="studio-translation" title={ts("sectionTranslation")}>
+          <div className="rounded-lg border border-border bg-surface-1 px-3">
+            <Row
+              id="studio-offline"
+              label={tn("offline")}
+              hint={
+                offlineReady
+                  ? tn("offlineHint")
+                  : [
+                      !options.offline?.ollama ? tn("offlineNoOllama") : null,
+                      !options.offline?.piper ? tn("offlineNoPiper") : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+              }
+            >
+              <Switch
+                id="studio-offline"
+                checked={!!config.offline}
+                disabled={!offlineReady && !config.offline}
+                onCheckedChange={(on) =>
+                  set(on ? { offline: true, translator: "ollama", tts: "piper" } : { offline: false })
+                }
+              />
+            </Row>
+          </div>
           <ChoiceCards
             aria-labelledby="studio-translation"
             value={config.translator}
@@ -413,6 +452,13 @@ export function Composer() {
               );
             })}
           </ChoiceCards>
+          {servicesDown
+            .filter((s) => s.id === "google")
+            .map((s) => (
+              <p key={s.id} role="status" className="text-ui-small text-warning">
+                {s.reason === "refused" ? tn("googleRefused") : tn("googleDown")}
+              </p>
+            ))}
           {translatorKeyMissing && (
             <p className="text-ui-small text-warning">
               <Link href="/app/settings" className="underline underline-offset-2">
@@ -468,6 +514,11 @@ export function Composer() {
                   />
                 ))}
             </ChoiceCards>
+            {servicesDown.some((s) => s.id === "edge") && (
+              <p role="status" className="text-ui-small text-warning">
+                {tn("edgeDown", { language: langName(config.targetLang) })}
+              </p>
+            )}
 
             {config.tts === "edge" && (
               <div className="space-y-2 rounded-lg border border-border bg-surface-1 p-3">

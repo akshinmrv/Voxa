@@ -28,7 +28,7 @@ Məqsəd: defolt yol "ilk dəfədən yaxşı nəticə" versin.
 | WP-04 ✅ Disk: köçürmə, upload limiti, boş yer yoxlaması, `voxa clean`, Yaddaş kartı | OPS-01 | M | — |
 | WP-05 ✅ Sənəd düzəlişləri: `requirements.txt` (+ `voxa.py`-da 4 quraşdırma mesajı), ARCHITECTURE, CI-da sənəd yoxlaması | DX-01, DOC-01 | S | — |
 | WP-06 ✅ Thread büdcəsi + mərhələ metrikaları (`metrics.json`) | PERF-01, R-PERF-2 | S–M | Xarici auditin Phase 0/1-i ilə birləşdirilə bilər |
-| WP-07 Pulsuz xidmətlər üçün sağlamlıq yoxlaması və "Offline rejim" ön ayarı | REL-01, G-04 | M | WP-03 |
+| WP-07 ✅ Pulsuz xidmətlər üçün sağlamlıq yoxlaması və "Offline rejim" ön ayarı | REL-01, G-04 | M | WP-03 |
 
 ## 🟡 Orta: 2.4.0–2.5.0 (1–3 ay)
 

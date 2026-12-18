@@ -8,6 +8,9 @@ export type ConfigChoice = Partial<JobConfig> & {
   edgeVoices?: Record<string, string | null>;
 };
 
+/** The voices that speak over the internet (an offline dub can't use them). */
+export const NETWORK_TTS = new Set(["edge", "openai", "gemini"]);
+
 /** The translators that need a key of their own (an LLM provider's). */
 export const KEYED_TRANSLATORS = new Set(["openai", "anthropic", "openrouter"]);
 
@@ -61,6 +64,11 @@ export function effectiveConfig(
     review: choice.review ?? false,
     subtitlesOnly: choice.subtitlesOnly ?? false,
     subtitlesInVideo: choice.subtitlesInVideo ?? null,
+    // Offline holds only while what it chose does: Ollama translating, a local voice.
+    offline:
+      !!choice.offline &&
+      (choice.translator ?? "ollama") === "ollama" &&
+      !NETWORK_TTS.has(choice.tts ?? "piper"),
   };
 }
 
@@ -107,5 +115,6 @@ export function choiceFromJob(config: JobConfig): ConfigChoice {
     review: config.review,
     subtitlesOnly: config.subtitlesOnly,
     subtitlesInVideo: config.subtitlesInVideo,
+    offline: config.offline,
   };
 }

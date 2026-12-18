@@ -19,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   seven steps took (those taken from an earlier run or a given file marked `skipped`), the
   total against the video's length, peak memory and, on CUDA, peak GPU memory, the device and
   the threads.
+- **`--offline`** uses nothing over the internet: Ollama or a `--translation` file to
+  translate, a local voice, models already on the computer. A run that would need the internet
+  (Google, an API, Edge, OpenAI or Gemini speech, a video from a link, a model not fetched yet)
+  stops before it starts and says what to use instead, and Hugging Face and the update check
+  stay offline. The Studio has an **Offline** switch (Ollama translates, Piper speaks), and says
+  what's missing when Ollama isn't running or Piper isn't installed.
+- **The Studio checks Google and Edge before a dub.** They are free but unofficial, so when
+  one of them is chosen it is tried in the dub's language (a sentence translated, a sentence
+  said), and the Studio warns when it doesn't answer, or when Google is turning the network
+  away, instead of the dub stopping halfway. The answer holds for five minutes.
 - **A dub takes its share of the CPU.** Its models use the cores divided among the dubs the
   console runs at once, where before each took them all and they fought over them;
   `--threads N` sets the number, and an `OMP_NUM_THREADS` you set is kept. `voxa doctor`

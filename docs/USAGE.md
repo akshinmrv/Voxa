@@ -218,6 +218,14 @@ starting over. `voxa clean` lists them with their size, `voxa clean --older-than
 deletes those untouched for a month. In the console, the System page shows what Voxa keeps
 and removes old dubs.
 
+**Offline.** `--offline` uses nothing over the internet: Ollama (or `--translation FILE`) to
+translate, Piper, Chatterbox, VoxCPM2 or XTTS to speak, and models already downloaded. A run
+that would need the internet stops before it starts and names what to use instead.
+
+```bash
+voxa talk.mp4 --target_lang de --translator ollama --tts piper --offline
+```
+
 **Speed.** Every run writes `<video>_work/metrics.json`: each step's time, the total against
 the video's length, peak memory, the device and the threads. A run uses all the CPU's cores
 unless `--threads N` says otherwise; the console shares them among the dubs it runs at once,

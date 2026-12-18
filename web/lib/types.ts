@@ -79,6 +79,8 @@ export type VoxaOptions = {
   gigaamAvailable?: boolean;
   /** The languages GigaAM transcribes; Whisper transcribes the rest. */
   gigaamLanguages?: string[];
+  /** What an offline dub needs: Ollama running here (and its models), and Piper. */
+  offline?: { ollama: boolean; ollamaModels: string[]; piper: boolean };
   /** The GPUs this machine has that the local models could use. */
   gpu?: { cuda: boolean; mps: boolean };
 };
@@ -114,6 +116,16 @@ export type JobConfig = {
   subtitlesOnly?: boolean;
   /** The subtitles in the video: a track to turn on, or drawn onto the picture. */
   subtitlesInVideo?: "soft" | "hard" | null;
+  /** Use nothing over the internet (voxa --offline). */
+  offline?: boolean;
+};
+
+/** Whether a free online service a dub would use works from here now (GET /api/services). */
+export type ServiceStatus = {
+  id: "google" | "edge";
+  ok: boolean;
+  reason: "refused" | "failed" | null;
+  detail: string;
 };
 
 /** A voice to choose from (GET /api/voices). */

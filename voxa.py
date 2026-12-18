@@ -1696,6 +1696,84 @@ def _media_ms(path) -> Optional[float]:
     return dur * 1000.0 if dur else None
 
 
+# ── Offline runs and the free services (audit WP-07) ──
+NETWORK_TTS = ("edge", "openai", "gemini")
+OFFLINE_ENV = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "VOXA_NO_UPDATE_CHECK")
+_WHISPER_FILES = {"turbo": "large-v3-turbo.pt", "large": "large-v3.pt"}
+
+
+def _is_local_url(url: Optional[str]) -> bool:
+    from urllib.parse import urlsplit
+    host = (urlsplit(url or "").hostname or "").lower()
+    return host in ("localhost", "127.0.0.1", "::1")
+
+
+def _whisper_on_disk(name: str) -> bool:
+    """Whether openai-whisper's `name` model is in its cache, so it loads with no network."""
+    root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "whisper"
+    return (root / _WHISPER_FILES.get(name, f"{name}.pt")).exists()
+
+
+def offline_problems(args) -> List[str]:
+    """What stops an --offline run: an engine that works over the internet, a video from a
+    link, or a model that isn't on this computer yet. Each says what to use instead."""
+    if not getattr(args, "offline", False):
+        return []
+    problems = []
+    if not getattr(args, "translation", None) and args.translator != "ollama":
+        problems.append(f"--offline: {args.translator} translates over the internet; use "
+                        f"--translator ollama, or give the lines with --translation FILE")
+    speaks = not getattr(args, "subtitles_only", False)
+    if speaks and args.tts in NETWORK_TTS and not (
+            args.tts == "openai" and _is_local_url(getattr(args, "openai_tts_base_url", None))):
+        problems.append(f"--offline: {args.tts} speaks over the internet; use --tts piper, "
+                        f"chatterbox, voxcpm or xtts")
+    if any(_looks_like_url(v) for v in getattr(args, "videos", [])):
+        problems.append("--offline: a video from a link has to be downloaded first")
+    if (not getattr(args, "subtitles", None) and args.whisper_backend == "openai"
+            and not _whisper_on_disk(args.whisper_model)):
+        problems.append(f"--offline: Whisper {args.whisper_model} isn't on this computer yet; "
+                        f"run once online to fetch it, or choose a model you have")
+    voice = _piper_voice(getattr(args, "target_lang", "")) if speaks and args.tts == "piper" \
+        else None
+    if voice and not (Path.home() / ".piper_models" / _piper_model_name(*voice[:3])).exists():
+        problems.append(f"--offline: Piper's {voice[0]}-{voice[1]} voice isn't on this computer "
+                        f"yet; run once online to fetch it")
+    return problems
+
+
+def service_check(service: str, lang: str) -> Dict:
+    """Whether a free online service works from here right now, for `lang`: Google translates
+    one short sentence into it, Edge says one in its first voice for it. {"ok": bool,
+    "reason": "refused" | "failed" | None, "detail": str}. The console asks before a dub."""
+    lang = (lang or "en").lower()
+    try:
+        if service == "google":
+            if GoogleTranslator is None:
+                return {"ok": False, "reason": "failed", "detail": "deep-translator missing"}
+            # From a language other than the one asked for, or the answer is the question.
+            source, text = (("es", "Buenos días") if lang.startswith("en")
+                            else ("en", "Good morning"))
+            out = _google(source, lang).translate(text)
+            ok = bool(out) and out.strip().lower() != text.lower()
+            return {"ok": ok, "reason": None if ok else "failed",
+                    "detail": "" if ok else "answered without translating"}
+        if service == "edge":
+            voices = asyncio.run(voice_catalogue("edge", lang))
+            if not voices:
+                return {"ok": False, "reason": "failed", "detail": f"no Edge voice for {lang}"}
+            import tempfile
+            with tempfile.TemporaryDirectory() as tmp:
+                text = SAMPLE_LINES.get(lang.split("-")[0], SAMPLE_LINES.get("en", "Hello."))
+                asyncio.run(speak_sample("edge", voices[0]["id"], text, Path(tmp) / "s.mp3"))
+            return {"ok": True, "reason": None, "detail": voices[0]["id"]}
+    except Exception as e:
+        refused = service == "google" and _google_refused(e)
+        return {"ok": False, "reason": "refused" if refused else "failed",
+                "detail": f"{type(e).__name__}: {str(e)[:160]}"}
+    return {"ok": False, "reason": "failed", "detail": f"unknown service {service}"}
+
+
 def plan_blockers(args) -> List[str]:
     """Everything that would stop this run, phrased for the dry-run report. Mirrors the
     preflight checks in cli(), which fail on the first one; a dry run lists them all so a
@@ -1724,6 +1802,7 @@ def plan_blockers(args) -> List[str]:
     if getattr(args, "separate", False):
         problems.extend(_separation_problems())
     problems.extend(_transcriber_problems(args))
+    problems.extend(offline_problems(args))
     if any(_looks_like_url(v) for v in getattr(args, "videos", [])) and not _ytdlp_available():
         problems.append(_YTDLP_HINT)
     for video in getattr(args, "videos", []):
@@ -6399,6 +6478,10 @@ Examples:
     parser.add_argument("--quality-gate", action="store_true",
                         help="Score each synthesized segment (ASR round-trip via faster-whisper "
                              "+ artifact/pacing checks) and log a per-job quality report")
+    parser.add_argument("--offline", action="store_true",
+                        help="Use nothing over the internet: Ollama or a --translation file to "
+                             "translate, a local voice (piper, chatterbox, voxcpm, xtts), models "
+                             "already on this computer. Stops first if the run would need it")
     parser.add_argument("--threads", type=int, default=None, metavar="N",
                         help="Threads the local models may use (default: the CPU's cores, "
                              "shared among the dubs voxa serve runs at once; an "
@@ -6621,6 +6704,10 @@ Examples:
         print("❌ --threads must be 1 or more.", file=sys.stderr)
         return 1
     args.threads_used, args.threads_from = apply_thread_budget(args.threads)
+    if args.offline:
+        # Hugging Face and the update check would otherwise go to the network.
+        for name in OFFLINE_ENV:
+            os.environ.setdefault(name, "1")
 
     # Merge any operator-supplied prices (a JSON string on the CLI, or an object from --config)
     # so the usage summary can estimate translation cost for the models they actually use.
@@ -6673,6 +6760,9 @@ Examples:
             return 1
     if args.separate and not args.dry_run and _separation_problems():
         print("❌ " + _separation_problems()[0])
+        return 1
+    if args.offline and not args.dry_run and offline_problems(args):
+        print("❌ " + "\n❌ ".join(offline_problems(args)))
         return 1
     if not args.dry_run and _transcriber_problems(args):
         print("❌ " + _transcriber_problems(args)[0])

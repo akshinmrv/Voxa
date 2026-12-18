@@ -143,6 +143,17 @@ pik 1.9 GB; təkrar işdə 6 mərhələ `skipped`, cəmi 1.4 s. Qeyd: mühərrik
 - "Offline" ön ayarı seçiləndə iş şəbəkəyə çıxmadan işləyir: test şəbəkə bloklanmış halda keçir (`conftest`-də PyPI artıq bloklanır, eyni üsul).
 - README×3-də pulsuz yolun rəsmi olmadığı yazılır.
 
+**Vəziyyət (2026-12-18): görüldü.** `service_check` (Google: hədəf dilə qısa tərcümə, ingilis hədəfdə ispancadan;
+Edge: həmin dildə qısa sintez — səs siyahısı yox, çünki Edge siyahını verib sintezi rədd edə bilir), `GET /api/services`
+(5 dəq keş), Studio xəbərdarlığı (bloklamır). `--offline` (`offline_problems`: şəbəkə mühərrikləri, URL, diskdə olmayan
+Whisper/Piper modeli; `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, `VOXA_NO_UPDATE_CHECK`), Studio "Offline" açarı
+(Ollama + Piper; çatışmayanı deyir). `tests/test_offline.py` (16). Canlı: bütün şəbəkə işləməyən proksiyə yönləndirilmiş
+halda Chatterbox ilə alman dublyajı `--offline` ilə 7.8 dəq-də bitdi. Studio-da real Google rəddi göstərildi. README-də
+"Commercial use" cədvəli pulsuz yolun rəsmi olmadığını artıq deyir (`Unclear: both use unofficial endpoints`).
+Tapıntılar: (1) bu kompüterin qlobal Python-unda Piper sınıqdır (onnxruntime 1.17 + NumPy 2), Voxa xətası deyil;
+(2) Piper uğursuz olanda mesaj "Check the engine's API key / endpoint" deyir — lokal mühərrik üçün yanlış ipucu;
+(3) `requests` lokal Ollama sorğularını da `HTTP_PROXY`-dən keçirir — korporativ proksidə problem ola bilər.
+
 ---
 
 ## WP-08 · Terminologiya lüğəti 🟡

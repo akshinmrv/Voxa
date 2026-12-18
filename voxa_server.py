@@ -130,6 +130,14 @@ _TTS_META = {
 }
 
 
+def offline_engines() -> dict:
+    """What an offline dub needs on this computer: Ollama running (with its models) to
+    translate, and Piper to speak."""
+    models = voxa._ollama_models(timeout=0.5)
+    return {"ollama": models is not None, "ollamaModels": models or [],
+            "piper": voxa._find_piper() is not None}
+
+
 def build_options() -> dict:
     """Assemble the /api/options payload from the tool's live registries."""
     translators = [{"id": "google", **_TRANSLATOR_META["google"]},
@@ -175,6 +183,8 @@ def build_options() -> dict:
         # languages it knows (the rest are transcribed by Whisper).
         "gigaamAvailable": voxa_engines.is_installed("gigaam"),
         "gigaamLanguages": list(voxa_engines.get("gigaam").languages),
+        # So the Studio can offer an offline dub: Ollama running here, and Piper installed.
+        "offline": offline_engines(),
         # So Settings can offer the GPUs this machine has: CUDA, or Apple's (MPS).
         "gpu": {"cuda": bool(voxa.torch is not None and voxa.torch.cuda.is_available()),
                 "mps": voxa.mps_usable()},
@@ -259,6 +269,8 @@ class JobConfigModel(BaseModel):
     # The subtitles in the video: a track players can turn on ("soft"), or drawn onto the
     # picture ("hard"); in the dub, or with subtitlesOnly in the original.
     subtitlesInVideo: Optional[Literal["soft", "hard"]] = None
+    # Use nothing over the internet (voxa --offline): it stops first if the job would.
+    offline: bool = False
 
 
 class CreateJobModel(BaseModel):
@@ -729,6 +741,8 @@ async def _run_steps(job: Job) -> None:
             cmd += ["--subtitles-only"]
         if cfg.subtitlesInVideo:
             cmd += ["--subtitles-in-video", cfg.subtitlesInVideo]
+        if cfg.offline:
+            cmd += ["--offline"]
         # Lines the job kept (reviewed, changed, or from an earlier run) are voiced as they
         # are; a job asked to be reviewed stops after translating the first time.
         given = job.translation_file if job.translation_file and \
@@ -2261,6 +2275,37 @@ def unused_work_dirs(days: int, now: float) -> List[Path]:
         except OSError:
             pass
     return out
+
+
+# How long the answer of a free service's check holds: long enough not to ask Google or Edge
+# every time the Studio changes, short enough to notice they work again.
+SERVICE_CHECK_TTL = 300.0
+_service_checks: Dict[Tuple[str, str], Tuple[float, dict]] = {}
+
+
+async def check_service(service: str, lang: str) -> dict:
+    key = (service, lang)
+    cached = _service_checks.get(key)
+    if cached and time.time() - cached[0] < SERVICE_CHECK_TTL:
+        return cached[1]
+    try:
+        result = await asyncio.wait_for(
+            asyncio.to_thread(voxa.service_check, service, lang), timeout=30)
+    except asyncio.TimeoutError:
+        result = {"ok": False, "reason": "failed", "detail": "no answer in 30 s"}
+    _service_checks[key] = (time.time(), result)
+    return result
+
+
+@app.get("/api/services")
+async def services(translator: str, tts: str, lang: str = "en") -> dict:
+    """Whether the free online services a dub would use work from here now: Google when it
+    translates, Edge when it speaks. The Studio warns before a dub that would fail."""
+    if not re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?", lang):
+        raise HTTPException(status_code=422, detail="lang is a language code.")
+    wanted = [s for s, used in (("google", translator == "google"), ("edge", tts == "edge"))
+              if used]
+    return {"services": [{"id": s, **await check_service(s, lang.lower())} for s in wanted]}
 
 
 class CleanBody(BaseModel):
