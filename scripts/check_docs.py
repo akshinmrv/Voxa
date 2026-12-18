@@ -20,7 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEXT = {".md", ".txt", ".py", ".ps1", ".sh", ".toml", ".yml", ".yaml", ".nsi", ".tsx", ".ts"}
 SKIP = ("docs/audit/",)
-NAME_SKIP = {"CHANGELOG.md"}
+# Files the name check leaves out: the changelog, and this check and its test, which hold the
+# wrong name on purpose.
+NAME_SKIP = {"CHANGELOG.md", "check_docs.py", "test_check_docs.py"}
 WRONG_NAME = re.compile(r"install\b[^\n]*?(?<![\w-])voxa\[")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
