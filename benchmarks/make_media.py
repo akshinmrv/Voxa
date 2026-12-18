@@ -30,9 +30,8 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
-import soundfile as sf
-from PIL import Image, ImageDraw
+# numpy, soundfile and Pillow are imported where they are used, so the pure parts (and their
+# tests) need none of them.
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -84,7 +83,8 @@ def take_until(spans: list[tuple[float, float]], seconds: float) -> int:
     return len(spans)
 
 
-def slide(demo, title: str, sub: str, size: tuple[int, int]) -> Image.Image:
+def slide(demo, title: str, sub: str, size: tuple[int, int]):
+    from PIL import Image, ImageDraw
     width, height = size
     img = Image.new("RGB", size, demo.BACKGROUND)
     draw = ImageDraw.Draw(img)
@@ -108,9 +108,10 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def render(demo, lines: list[dict], spans, track: np.ndarray, out: Path, work: Path) -> float:
+def render(demo, lines: list[dict], spans, track, out: Path, work: Path) -> float:
     """One slide per part of the script, shown from the part's first line to the next part's,
     over `track`. Returns the clip's length in seconds."""
+    import soundfile as sf
     rate = demo.RATE
     duration = len(track) / rate
     wav = work / f"{out.stem}.wav"
@@ -168,6 +169,7 @@ def main() -> int:
     ap.add_argument("--manifest", default=str(HERE / "manifest.json"))
     args = ap.parse_args()
 
+    import numpy as np
     demo = _demo()
     lines = parse_script((HERE / "script_en.txt").read_text(encoding="utf-8"))
     out = Path(args.out)
@@ -191,9 +193,8 @@ def main() -> int:
     manifest = (json.loads(manifest_path.read_text(encoding="utf-8"))
                 if manifest_path.exists() else {})
     videos = {v["id"]: v for v in manifest.get("videos", [])}
-    longest = max(args.lengths)
     for minutes in sorted(args.lengths):
-        n = len(lines) if minutes == longest else take_until(spans, minutes * 60)
+        n = take_until(spans, minutes * 60)     # all of it when the script is shorter
         total = spans[n - 1][1] + demo.TAIL_S
         track = np.zeros(int(total * rate) + 1, dtype=np.float32)
         for clip, (start, _) in zip(clips[:n], spans[:n]):
