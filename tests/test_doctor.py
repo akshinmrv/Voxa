@@ -6,6 +6,7 @@ replaced with a stand-in, so the results don't depend on what this machine has.
 
 Run:  pytest -q tests/test_doctor.py
 """
+import io
 import json
 import sys
 from collections import namedtuple
@@ -338,7 +339,8 @@ class _ClosedPipe:
         raise BrokenPipeError(32, "Broken pipe")
 
     def fileno(self):
-        raise ValueError("no file")
+        # What a stream with no file descriptor raises (Python 3.14's argparse asks for it).
+        raise io.UnsupportedOperation("fileno")
 
 
 @pytest.mark.parametrize("flags", [[], ["--json"]])
