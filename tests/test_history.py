@@ -163,3 +163,75 @@ def test_a_disk_error_doesnt_fail_the_dub(ws, monkeypatch, capsys):
     monkeypatch.setattr(srv.os, "replace", refuse)
     srv.save_job(_job(ws))                                     # no exception
     assert "Couldn't save job a1" in capsys.readouterr().err
+
+
+# ── what each run measured (audit F-11) ──
+
+_REPORT = {"voxa": "2.4.0", "status": "done", "total_seconds": 290.6,
+           "stages": {"extract_audio": {"seconds": 0.24}, "clean_audio": {"seconds": 0.79},
+                      "transcription": {"seconds": 21.1}, "merge_sentences": {"seconds": 0.01},
+                      "translation": {"seconds": 0.0, "skipped": True},
+                      "synthesis": {"seconds": 260.2}, "assembly": {"seconds": 3.4}},
+           "lines": 31, "sec_per_line": 8.39, "drift_ms": {"median": 0, "max": 22},
+           "flagged": 0, "checked": 31, "device": "cuda", "threads": 10}
+
+
+def test_metrics_json_becomes_the_apis_shape():
+    assert srv.job_metrics(_REPORT) == {
+        "timings": {"pre": 1.03, "transcribe": 21.11, "translate": 0.0, "synth": 260.2,
+                    "assemble": 3.4},
+        "totalSeconds": 290.6, "phrases": 31, "secPerPhrase": 8.39, "flagged": 0,
+        "maxDriftMs": 22, "device": "cuda", "threads": 10}
+
+
+def test_a_run_that_stopped_early_has_no_numbers_for_what_it_didnt_reach():
+    got = srv.job_metrics({"status": "failed", "stages": {"extract_audio": {"seconds": 1.0}}})
+    assert got["timings"] == {"pre": 1.0, "transcribe": None, "translate": None,
+                              "synth": None, "assemble": None}
+    assert got["phrases"] is None and got["maxDriftMs"] is None
+
+
+def _metrics_file(work, name, **changes):
+    folder = work / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "metrics.json").write_text(json.dumps({**_REPORT, **changes}), encoding="utf-8")
+
+
+def test_the_metrics_of_the_run_that_ended_are_read(ws):
+    job = _job(ws)
+    assert srv.read_job_metrics(job) is None                       # no run yet
+    _metrics_file(job.work_dir, "talk_work", lines=31)
+    _metrics_file(job.work_dir, "talk.preview20s_work", lines=4)
+    assert srv.read_job_metrics(job)["phrases"] == 31              # not the preview's
+    job.config.preview = 20
+    assert srv.read_job_metrics(job)["phrases"] == 4
+    (job.work_dir / "talk_work" / "metrics.json").write_text("{broken", encoding="utf-8")
+    job.config.preview = None
+    assert srv.read_job_metrics(job) is None
+
+
+def test_a_finished_run_shows_its_metrics_in_the_api_and_keeps_them(ws, monkeypatch):
+    job = _job(ws, status="queued")
+
+    class Voxa:
+        async def _lines(self):
+            yield b"[7/7] Assembling final video\n"
+            (job.work_dir / "talk_dubbed_de.mp4").write_bytes(b"video")
+            _metrics_file(job.work_dir, "talk_work")
+
+        def __init__(self):
+            self.stdout = self._lines()
+
+        async def wait(self):
+            return 0
+
+    async def launch(*cmd, **kwargs):
+        return Voxa()
+
+    monkeypatch.setattr(srv.asyncio, "create_subprocess_exec", launch)
+    srv.JOBS[job.id] = job
+    asyncio.run(srv._run_job(job))
+    got = TestClient(srv.app).get(f"/api/jobs/{job.id}").json()["metrics"]
+    assert got["secPerPhrase"] == 8.39 and got["timings"]["synth"] == 260.2
+    _restart()
+    assert srv.JOBS[job.id].summary()["metrics"] == got          # in the history too

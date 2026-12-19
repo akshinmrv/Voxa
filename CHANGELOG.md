@@ -18,6 +18,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   side in `benchmarks/REPORT.md`.
 - `metrics.json` also has the lines a run voiced, the seconds per line, the median and worst
   drift, and how many lines the quality gate flagged.
+- The console's jobs carry what their run measured: `metrics` in `GET /api/jobs/{id}` (the
+  seconds of each part of the run, lines voiced, seconds per line, quality-gate flags, worst
+  drift, device and threads), kept in the job history too (audit F-11).
+- `voxa doctor` shows the CPU quota, the cores Voxa sees and the thread budget.
+- The benchmark records the whole GPU's peak memory and the CPU quota, labels each run with
+  its commit, and shows repeated runs as their mean and range.
+
+### Changed
+
+- **The thread budget counts the CPUs a run can really use** (audit F-01). In a container
+  `os.cpu_count()` is the host's cores: on a pod with a 31-CPU quota it said 256, so three
+  dubs at once took 85 threads each. Voxa now takes the fewest of the cores it sees, its CPU
+  affinity and its cgroup CPU quota (v2 `cpu.max` or v1 CFS, on its own cgroup and the ones
+  above it), and passes the budget to `OPENBLAS_NUM_THREADS` and `NUMEXPR_NUM_THREADS` as
+  well as `OMP_NUM_THREADS` and `MKL_NUM_THREADS`. Each
+  engine worker sets torch's threads from it. A value you set is never overwritten. Off a
+  container (Windows, macOS, a desktop Linux) the number is the same as before.
+
+### Fixed
+
+- `voxa doctor | head` no longer ends with a `BrokenPipeError` traceback (audit F-12).
 
 ## [2.4.0] - 2026-12-18
 

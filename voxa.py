@@ -32,8 +32,8 @@ import urllib.request
 import wave
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
-from pathlib import Path
-from typing import Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 
 def _detect_version() -> str:
@@ -1302,14 +1302,143 @@ class Logger:
     def debug(self, msg): self.logger.debug(msg)
 
 
-# ── Threads and metrics (audit WP-06) ──
-THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS")
+# ── Threads and metrics (audit WP-06, F-01) ──
+# The thread pools the budget sets, in the processes a run starts.
+THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+              "NUMEXPR_NUM_THREADS")
+
+
+def parse_cpu_max(text: str) -> Optional[float]:
+    """The CPUs a cgroup v2 `cpu.max` ("<quota> <period>" or "max <period>") allows, or None
+    for no limit or text that can't be read. Pure."""
+    parts = (text or "").split()
+    if len(parts) != 2 or parts[0] == "max":
+        return None
+    try:
+        quota, period = int(parts[0]), int(parts[1])
+    except ValueError:
+        return None
+    return quota / period if quota > 0 and period > 0 else None
+
+
+def parse_cfs_quota(quota_text: str, period_text: str) -> Optional[float]:
+    """The CPUs a cgroup v1 `cpu.cfs_quota_us` / `cpu.cfs_period_us` allow (-1: no limit),
+    or None. Pure."""
+    try:
+        quota, period = int((quota_text or "").strip()), int((period_text or "").strip())
+    except ValueError:
+        return None
+    return quota / period if quota > 0 and period > 0 else None
+
+
+def _cgroup_dirs(base: Path, own: str) -> List[Path]:
+    """This process's cgroup folder under `base` and each one above it, up to `base`: a
+    limit set on any of them applies. Pure."""
+    dirs, rel = [], PurePosixPath(own or "/")
+    while True:
+        dirs.append(base.joinpath(*rel.parts[1:]))
+        if rel == rel.parent:
+            return dirs
+        rel = rel.parent
+
+
+def cgroup_cpu_quota(root: Path = Path("/sys/fs/cgroup"),
+                     proc_cgroup: Path = Path("/proc/self/cgroup")) -> Optional[float]:
+    """The tightest CPU quota on this process's cgroup (v2 `cpu.max`, else v1 CFS) and the
+    ones above it, in CPUs; None with no quota or no cgroups (Windows, macOS)."""
+    try:
+        lines = proc_cgroup.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    v2_own, v1_own = "/", "/"
+    for line in lines:
+        hierarchy, _, rest = line.partition(":")
+        controllers, _, path = rest.partition(":")
+        if hierarchy == "0" and controllers == "":
+            v2_own = path
+        elif "cpu" in controllers.split(","):
+            v1_own = path
+    found: List[float] = []
+
+    def read(path: Path) -> Optional[str]:
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError:
+            return None
+
+    # A container usually sees its own cgroup as the root, while /proc/self/cgroup names
+    # its path on the host: the walk up from that path ends at the root, which is read too.
+    for folder in _cgroup_dirs(root, v2_own):
+        text = read(folder / "cpu.max")
+        if text is not None and (cpus := parse_cpu_max(text)):
+            found.append(cpus)
+    if not found:
+        for mount in ("cpu", "cpu,cpuacct", "cpuacct,cpu"):
+            for folder in _cgroup_dirs(root / mount, v1_own):
+                quota = read(folder / "cpu.cfs_quota_us")
+                period = read(folder / "cpu.cfs_period_us")
+                if quota is not None and period is not None and (
+                        cpus := parse_cfs_quota(quota, period)):
+                    found.append(cpus)
+    return min(found) if found else None
+
+
+def combine_cpu_limits(visible: Optional[int], affinity: Optional[int],
+                       quota: Optional[float]) -> int:
+    """The CPUs a run can really use: the fewest of the cores it sees, the cores it may run
+    on and its CPU quota (31.1 CPUs → 31), at least 1. Pure."""
+    limits = [n for n in (visible, affinity) if n]
+    if quota:
+        limits.append(max(1, int(quota)))
+    return max(1, min(limits)) if limits else 1
+
+
+def cpu_limits() -> Dict[str, Any]:
+    """What limits this process's CPUs: {"visible", "affinity", "quota", "effective"}."""
+    visible = os.cpu_count()
+    try:
+        affinity: Optional[int] = len(os.sched_getaffinity(0))  # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        affinity = None
+    quota = cgroup_cpu_quota()
+    return {"visible": visible, "affinity": affinity, "quota": quota,
+            "effective": combine_cpu_limits(visible, affinity, quota)}
+
+
+def effective_cpus() -> int:
+    """The CPUs this process can really use (audit F-01): os.cpu_count() counts the host's
+    cores in a container, not its quota."""
+    return cpu_limits()["effective"]
+
+
+def describe_cpus(limits: Dict[str, Any]) -> str:
+    """'31 of 256 cores (CPU quota)', or '12 cores' when nothing limits them. Pure."""
+    effective, visible = limits["effective"], limits.get("visible") or limits["effective"]
+    if effective >= visible:
+        return f"{effective} cores"
+    quota = limits.get("quota")
+    why = ("CPU quota" if quota and int(quota) <= (limits.get("affinity") or visible)
+           else "CPU affinity")
+    return f"{effective} of {visible} cores ({why})"
+
+
+def doctor_threads(limits: Dict[str, Any], preset: Optional[str] = None) -> str:
+    """voxa doctor's Threads line: the CPU quota, the cores visible and the budget. Pure."""
+    quota = limits.get("quota")
+    seen = (f"CPU quota {quota:g} of {limits.get('visible')} visible cores" if quota
+            else describe_cpus(limits))
+    if preset:
+        return f"{preset} (OMP_NUM_THREADS, kept); {seen}"
+    one = thread_budget(limits["effective"])
+    three = thread_budget(limits["effective"], 3)
+    return (f"{one} for one dub, {three} each with 3 at once; {seen} "
+            f"(--threads sets it)")
 
 
 def thread_budget(cpus: Optional[int], jobs: int = 1, asked: Optional[int] = None) -> int:
-    """How many threads one run's models may use: what --threads asks, else this machine's
-    cores shared among the dubs running at once (VOXA_PARALLEL_JOBS, which voxa serve
-    sets). Pure."""
+    """How many threads one run's models may use: what --threads asks, else the CPUs it can
+    use (effective_cpus) shared among the dubs running at once (VOXA_PARALLEL_JOBS, which
+    voxa serve sets). Pure."""
     if asked:
         return max(1, int(asked))
     return max(1, (cpus or 1) // max(1, int(jobs or 1)))
@@ -1317,24 +1446,26 @@ def thread_budget(cpus: Optional[int], jobs: int = 1, asked: Optional[int] = Non
 
 def apply_thread_budget(asked: Optional[int] = None, environ=None) -> Tuple[int, str]:
     """Set the run's thread budget for torch, and for the processes it starts (the engines,
-    through OMP_NUM_THREADS and MKL_NUM_THREADS) when those aren't set already: a value the
-    user set is never overwritten, and with no --threads it is the budget. Returns the
-    threads and where the number came from."""
+    through THREAD_ENV) when those aren't set already: a value the user set is never
+    overwritten, and with no --threads it is the budget. Returns the threads and where the
+    number came from."""
     environ = os.environ if environ is None else environ
     preset = environ.get("OMP_NUM_THREADS", "")
     if preset and not asked:
         try:
             threads, source = max(1, int(preset)), "OMP_NUM_THREADS"
         except ValueError:
-            threads, source = thread_budget(os.cpu_count()), "cores"
+            limits = cpu_limits()
+            threads, source = thread_budget(limits["effective"]), describe_cpus(limits)
     else:
         try:
             jobs = max(1, int(environ.get("VOXA_PARALLEL_JOBS") or 1))
         except ValueError:
             jobs = 1
-        threads = thread_budget(os.cpu_count(), jobs, asked)
+        limits = cpu_limits()
+        threads = thread_budget(limits["effective"], jobs, asked)
         source = ("--threads" if asked else
-                  f"{os.cpu_count() or 1} cores" + (f" / {jobs} dubs at once" if jobs > 1 else ""))
+                  describe_cpus(limits) + (f" / {jobs} dubs at once" if jobs > 1 else ""))
         for name in THREAD_ENV:
             environ.setdefault(name, str(threads))
     if torch is not None:
@@ -7293,13 +7424,7 @@ def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]
             "models run on the CPU", "try it with --device mps (experimental)")
     else:
         add("Speed", "GPU", "warn", "none — Whisper and the local voices run on the CPU, slower")
-    cores = os.cpu_count() or 1
-    if os.environ.get("OMP_NUM_THREADS"):
-        add("Speed", "Threads", "ok", f"{os.environ['OMP_NUM_THREADS']} (OMP_NUM_THREADS) "
-            f"of {cores} cores")
-    else:
-        add("Speed", "Threads", "ok", f"{thread_budget(cores)} of {cores} cores for one dub; "
-            f"dubs running at once share them (--threads sets it)")
+    add("Speed", "Threads", "ok", doctor_threads(cpu_limits(), os.environ.get("OMP_NUM_THREADS")))
     if _has_module("faster_whisper"):
         add("Speed", "faster-whisper", "ok", "installed (--whisper-backend faster)")
     else:
@@ -7490,11 +7615,26 @@ def doctor_cli(argv: Sequence[str]) -> int:
         except (AttributeError, ValueError):
             pass
     checks = doctor_checks(online=args.online, deep=args.deep)
-    if args.json:
-        print(json.dumps([c._asdict() for c in checks], ensure_ascii=False, indent=2))
-    else:
-        print_doctor(checks)
-    return 1 if any(c.status == "fail" for c in checks) else 0
+    code = 1 if any(c.status == "fail" for c in checks) else 0
+    try:
+        if args.json:
+            print(json.dumps([c._asdict() for c in checks], ensure_ascii=False, indent=2))
+        else:
+            print_doctor(checks)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader went away (`voxa doctor | head`): stop quietly, and point stdout at
+        # nothing so Python's own flush at exit doesn't raise again (audit F-12).
+        _silence_stdout()
+    return code
+
+
+def _silence_stdout() -> None:
+    try:
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+    except (AttributeError, OSError, ValueError):
+        pass
 
 
 _COMMERCIAL_NOTE = {"yes": "commercial use allowed",

@@ -325,3 +325,33 @@ def test_voxa_doctor_command(machine, monkeypatch, capsys):
     assert done.value.code == 0
     assert any(c["name"] == "FFmpeg" for c in json.loads(capsys.readouterr().out))
     assert Path(machine.env_file).exists() is False         # it only reads the .env
+
+
+class _ClosedPipe:
+    """A stdout whose reader went away, as `voxa doctor | head -1` leaves it."""
+    encoding = "utf-8"
+
+    def write(self, text):
+        raise BrokenPipeError(32, "Broken pipe")
+
+    def flush(self):
+        raise BrokenPipeError(32, "Broken pipe")
+
+    def fileno(self):
+        raise ValueError("no file")
+
+
+@pytest.mark.parametrize("flags", [[], ["--json"]])
+def test_doctor_stops_quietly_when_its_reader_goes_away(machine, monkeypatch, capsys, flags):
+    monkeypatch.setattr(voxa.sys, "stdout", _ClosedPipe())
+    assert voxa.doctor_cli([*flags, "--env-file", machine.env_file]) == 0   # no traceback
+    assert capsys.readouterr().err == ""
+
+
+def test_doctor_reports_the_cpu_quota(machine, monkeypatch):
+    monkeypatch.setattr(voxa, "cpu_limits", lambda: {"visible": 128, "affinity": 128,
+                                                     "quota": 13.6, "effective": 13})
+    monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
+    threads = _by_name(voxa.doctor_checks())[("Speed", "Threads")]
+    assert threads.detail.startswith("13 for one dub, 4 each with 3 at once; CPU quota 13.6 of "
+                                     "128 visible cores")

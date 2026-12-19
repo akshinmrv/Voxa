@@ -28,6 +28,14 @@ import urllib.request
 MODEL = "multilingual_v2_rnnt"
 
 
+def _use_thread_budget(torch) -> None:
+    """Keep to the threads Voxa gave this worker: OMP_NUM_THREADS, its share of the CPUs
+    (audit F-01). Without it torch sizes its pool from every core the machine shows."""
+    threads = os.environ.get("OMP_NUM_THREADS", "")
+    if threads.isdigit() and int(threads) > 0:
+        torch.set_num_threads(int(threads))
+
+
 def _md5(path):
     """GigaAM's own checksum reads the whole 1.6 GB file into memory first; this streams it."""
     digest = hashlib.md5()
@@ -65,6 +73,7 @@ def download(url, path, send):
 def load(request, send):
     import gigaam
     import torch
+    _use_thread_budget(torch)
     gigaam.hash_path = _md5
     device = request.get("device") or ("cuda" if torch.cuda.is_available() else "cpu")
     download(f"{gigaam._URL_DIR}/{MODEL}.ckpt",

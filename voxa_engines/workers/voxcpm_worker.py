@@ -17,6 +17,14 @@ import sys
 import traceback
 
 
+def _use_thread_budget(torch) -> None:
+    """Keep to the threads Voxa gave this worker: OMP_NUM_THREADS, its share of the CPUs
+    (audit F-01). Without it torch sizes its pool from every core the machine shows."""
+    threads = os.environ.get("OMP_NUM_THREADS", "")
+    if threads.isdigit() and int(threads) > 0:
+        torch.set_num_threads(int(threads))
+
+
 def main() -> None:
     # The protocol gets the real stdout to itself; anything the libraries print (progress
     # bars, notices) is sent to stderr instead, where it can't corrupt a reply.
@@ -34,6 +42,7 @@ def main() -> None:
         try:
             if command == "load":
                 import torch
+                _use_thread_budget(torch)
                 from voxcpm import VoxCPM
                 device = request.get("device") or ("cuda" if torch.cuda.is_available() else "cpu")
                 # torch.compile is used on CUDA only; elsewhere `optimize` would just spend

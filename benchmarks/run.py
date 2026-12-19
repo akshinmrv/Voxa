@@ -176,16 +176,17 @@ def throttling(before: Optional[Dict[str, int]], after: Optional[Dict[str, int]]
             "throttled_pct": round(100 * throttled / periods, 2) if periods else None}
 
 
-def parse_dmon(text: str) -> List[float]:
-    """The `sm` column of `nvidia-smi dmon -s u` output, every GPU's samples. Pure."""
+def parse_dmon(text: str, name: str = "sm") -> List[float]:
+    """One column of `nvidia-smi dmon -s um` output, every GPU's samples: `sm` (% of the time
+    a kernel ran) or `fb` (MB of GPU memory in use, by every process). Pure."""
     column, values = None, []
     for line in text.splitlines():
         parts = line.split()
         if not parts:
             continue
         if parts[0] == "#":
-            if "sm" in parts:
-                column = parts.index("sm") - 1      # the header's "#" isn't a column
+            if name in parts:
+                column = parts.index(name) - 1      # the header's "#" isn't a column
             continue
         if column is not None and column < len(parts):
             try:
@@ -267,7 +268,7 @@ class Sampler:
         if shutil.which("nvidia-smi"):
             self._dmon_out = out_dir / "dmon.txt"
             self._dmon = subprocess.Popen(
-                ["nvidia-smi", "dmon", "-s", "u", "-d", str(int(self.every))],
+                ["nvidia-smi", "dmon", "-s", "um", "-d", str(int(self.every))],
                 stdout=open(self._dmon_out, "w"), stderr=subprocess.DEVNULL)
         self._thread.start()
 
@@ -281,16 +282,47 @@ class Sampler:
         self._stop.set()
         self._thread.join()
         sm: List[float] = []
+        fb: List[float] = []
         if self._dmon is not None:
             self._dmon.terminate()
             try:
                 self._dmon.wait(10)
             except subprocess.TimeoutExpired:
                 self._dmon.kill()
-            sm = parse_dmon(self._dmon_out.read_text(errors="replace"))
+            text = self._dmon_out.read_text(errors="replace")
+            sm, fb = parse_dmon(text, "sm"), parse_dmon(text, "fb")
         return {"gpu_sm": summarize(sm) if self._dmon is not None else None,
+                # The whole GPU's memory, engine workers' included: a dub's metrics.json
+                # (peak_vram_mb) sees only its own process.
+                "gpu_memory_mb": {"peak": max(fb), "avg": round(statistics.fmean(fb))}
+                if fb else None,
                 "threads": {"max": max(self.threads), "avg": round(statistics.fmean(
                     self.threads), 1)} if self.threads else None}
+
+
+def cpu_quota() -> Optional[float]:
+    """The container's CPU quota in CPUs (cgroup v2 cpu.max, else v1 CFS), or None."""
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        return int(quota) / int(period) if quota != "max" else None
+    except (OSError, ValueError):
+        pass
+    try:
+        quota = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_quota_us").read_text())
+        period = int(Path("/sys/fs/cgroup/cpu/cpu.cfs_period_us").read_text())
+        return quota / period if quota > 0 and period > 0 else None
+    except (OSError, ValueError):
+        return None
+
+
+def git_commit() -> Optional[str]:
+    """The checkout's commit, the default label of a run; None outside git."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                             capture_output=True, text=True, timeout=20)
+        return out.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
 def machine() -> Dict:
@@ -298,7 +330,8 @@ def machine() -> Dict:
     info = {"os": platform.platform(), "python": platform.python_version(),
             "cpu": platform.processor() or platform.machine(), "cpus": os.cpu_count(),
             "affinity": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity")
-            else None, "gpu": None, "omp_num_threads": os.environ.get("OMP_NUM_THREADS")}
+            else None, "cpu_quota": cpu_quota(), "gpu": None,
+            "omp_num_threads": os.environ.get("OMP_NUM_THREADS")}
     try:
         cpuinfo = Path("/proc/cpuinfo").read_text()
         name = re.search(r"model name\s*:\s*(.+)", cpuinfo)
@@ -538,6 +571,7 @@ def cmd_run(args) -> int:
         "video": {"id": args.video, "sha256": entry["sha256"], "seconds": entry["seconds"]},
         "lang": args.lang, "tts": args.tts, "quality_gate": args.gate,
         "translation": "given (prepare)" if given.exists() else args.translator,
+        "label": args.label if args.label is not None else git_commit(),
         "extra_args": args.voxa_args, "exit_codes": codes,
         "started": stamp.isoformat(timespec="seconds"),
         "summary": {**combine(per_job, wall, entry["seconds"]), **sampled,
@@ -573,7 +607,8 @@ ROWS = [
     ("CPU throttled (%)", lambda s: (s.get("cpu_throttling") or {}).get("throttled_pct")),
     ("Threads (max)", lambda s: (s.get("threads") or {}).get("max")),
     ("Peak memory (MB)", lambda s: s.get("peak_memory_mb")),
-    ("Peak VRAM (MB)", lambda s: s.get("peak_vram_mb")),
+    ("GPU memory peak (MB, whole GPU)", lambda s: (s.get("gpu_memory_mb") or {}).get("peak")),
+    ("Peak VRAM, voxa process (MB)", lambda s: s.get("peak_vram_mb")),
     ("Quality gate flags per dub", lambda s: s.get("flagged_per_dub")),
     ("Drift median (ms)", lambda s: (s.get("drift_ms") or {}).get("median")),
     ("Drift max (ms)", lambda s: (s.get("drift_ms") or {}).get("max")),
@@ -591,40 +626,72 @@ def change(value, baseline) -> str:
     return text
 
 
+def cell(values: Sequence, baseline) -> str:
+    """One scenario's value in the report: a run's, or the mean of its repeats with their
+    range, and the change from the baseline. Pure."""
+    numbers = [v for v in values if isinstance(v, (int, float))]
+    if len(numbers) < 2:
+        return change(numbers[0] if numbers else next((v for v in values if v is not None),
+                                                      None), baseline)
+    mean = round(statistics.fmean(numbers), 2)
+    text = change(mean, baseline)
+    spread = (f" [{min(numbers):g}–{max(numbers):g}, n={len(numbers)}]"
+              if min(numbers) != max(numbers) else f" [n={len(numbers)}]")
+    return text.replace(" (", spread + " (", 1) if " (" in text else text + spread
+
+
+def _mean(values: Sequence):
+    numbers = [v for v in values if isinstance(v, (int, float))]
+    return round(statistics.fmean(numbers), 2) if numbers else None
+
+
 def report(results: List[Dict]) -> str:
-    """REPORT.md from result files: one table per machine, video, language and voice, its
-    scenarios side by side against the first (B1 where it ran). Pure."""
+    """REPORT.md from result files: one table per CPU, GPU, video, language and voice, its
+    scenarios side by side against the first (B1 where it ran). A scenario run again with
+    the same label shows the mean of its runs and their range; runs with another label (by
+    default the commit they ran) get columns of their own. Pure."""
     groups: Dict[Tuple, List[Dict]] = {}
     for r in results:
         if "scenario" not in r:
             continue
-        key = (r["machine"].get("cpu"), r["machine"].get("gpu"), r["machine"].get("os"),
-               r["video"]["id"], r["lang"], r["tts"], r.get("quality_gate"),
-               " ".join(r.get("extra_args") or []))
+        gpu = (r["machine"].get("gpu") or "").split(",")[0].strip() or None
+        key = (r["machine"].get("cpu"), gpu, r["video"]["id"], r["lang"], r["tts"],
+               r.get("quality_gate"), " ".join(r.get("extra_args") or []))
         groups.setdefault(key, []).append(r)
     out = ["# Benchmark report", "",
            "Made by `python benchmarks/run.py report` from `benchmarks/results/*.json`; every "
-           "number is from a run. Changes are against the first scenario in each table. "
+           "number is from a run. Changes are against the first scenario in each table. A "
+           "column of repeated runs shows their mean, then [lowest–highest, n=runs]. "
            "See README.md for the scenarios.", ""]
     if not groups:
         out.append("No results yet.")
-    for (cpu, gpu, os_name, vid, lang, tts, gate, extra), runs in sorted(
+    for (cpu, gpu, vid, lang, tts, gate, extra), runs in sorted(
             groups.items(), key=lambda kv: [str(x) for x in kv[0]]):
-        latest: Dict[str, Dict] = {}
+        columns: Dict[str, List[Dict]] = {}
+        first: Dict[Optional[str], str] = {}
         for r in sorted(runs, key=lambda r: r["started"]):
-            latest[r["scenario"]] = r
-        order = sorted(latest)
-        base = latest[order[0]]["summary"]
+            label = r.get("label")
+            first.setdefault(label, r["started"])
+            columns.setdefault(r["scenario"] + (f" @{label}" if label else ""), []).append(r)
+        order = sorted(columns, key=lambda c: (" @" in c, first[columns[c][0].get("label")],
+                                               columns[c][0]["scenario"]))
+        base = order[0]
+        details = sorted({f"{r['machine'].get('gpu') or 'no GPU'}; {r['machine'].get('os')}"
+                          + (f"; CPU quota {r['machine']['cpu_quota']:g}"
+                             if r["machine"].get("cpu_quota") else "") for r in runs})
         out += [f"## {vid} → {lang}, {tts}" + (", quality gate" if gate else "")
                 + (f", `{extra}`" if extra else ""), "",
-                f"Machine: {cpu}; GPU: {gpu or 'none'}; {os_name}", "",
+                f"CPU: {cpu}; GPU: {gpu or 'none'}", "",
+                *[f"- {d}" for d in details], "",
                 "| Metric | " + " | ".join(order) + " |",
                 "|---|" + "---|" * len(order)]
         for label, get in ROWS:
-            cells = [change(get(latest[s]["summary"]), get(base)) for s in order]
+            baseline = _mean([get(r["summary"]) for r in columns[base]])
+            cells = [cell([get(r["summary"]) for r in columns[c]], baseline) for c in order]
             if any(c != "–" for c in cells):
                 out.append(f"| {label} | " + " | ".join(cells) + " |")
-        terms = next((latest[s].get("terms") for s in order if latest[s].get("terms")), None)
+        terms = next((r.get("terms") for c in order for r in columns[c] if r.get("terms")),
+                     None)
         if terms:
             asr, kept = terms.get("asr") or {}, terms.get("translation") or {}
             out += ["", f"Names ({terms.get('translator')}): heard "
@@ -670,6 +737,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     run.add_argument("--every", type=float, default=5.0, help="sampling interval, seconds")
     run.add_argument("--price-per-hour", type=float, default=None,
                      help="the machine's price per hour, for a cost per video minute")
+    run.add_argument("--label", default=None,
+                     help="what this run measures, e.g. baseline (default: the git commit); "
+                          "the report gives each label its own columns")
     sub.add_parser("report", help="write REPORT.md from results/")
     for p in (prep, run):
         p.add_argument("voxa_args", nargs="*", help="more voxa arguments, after --")

@@ -25,6 +25,14 @@ CHUNK_SECONDS = 120
 OVERLAP_SECONDS = 5
 
 
+def _use_thread_budget(torch) -> None:
+    """Keep to the threads Voxa gave this worker: OMP_NUM_THREADS, its share of the CPUs
+    (audit F-01). Without it torch sizes its pool from every core the machine shows."""
+    threads = os.environ.get("OMP_NUM_THREADS", "")
+    if threads.isdigit() and int(threads) > 0:
+        torch.set_num_threads(int(threads))
+
+
 def _read(src, frames):
     import numpy as np
     data = np.frombuffer(src.readframes(frames), dtype="<i2").reshape(-1, src.getnchannels())
@@ -103,6 +111,7 @@ def main() -> None:
         try:
             if command == "load":
                 import torch
+                _use_thread_budget(torch)
                 from demucs.api import Separator
                 device = request.get("device") or ("cuda" if torch.cuda.is_available() else "cpu")
                 separator = Separator(model=request.get("model") or "htdemucs", device=device)

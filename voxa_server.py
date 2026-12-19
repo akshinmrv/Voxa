@@ -304,6 +304,8 @@ class Job:
     finished_at: Optional[float] = None
     # Stopped from the console (POST /cancel), not failed on its own.
     cancelled: bool = False
+    # What its last run measured (job_metrics of its metrics.json; audit F-11), None before.
+    metrics: Optional[dict] = None
     # The run going on now, to stop it: its task and its voxa process. Never saved.
     task: Optional[asyncio.Task] = field(default=None, repr=False, compare=False)
     process: Optional[object] = field(default=None, repr=False, compare=False)
@@ -326,6 +328,7 @@ class Job:
             "finishedAt": self.finished_at,
             "queuePosition": queue_position(self),
             "cancelled": self.cancelled,
+            "metrics": self.metrics,
         }
 
 
@@ -397,6 +400,7 @@ def save_job(job: Job) -> None:
         "startedAt": job.started_at,
         "finishedAt": job.finished_at,
         "cancelled": job.cancelled,
+        "metrics": job.metrics,
         "events": job.events[-HISTORY_EVENTS:],
     }
     folder = _history_dir()
@@ -435,7 +439,9 @@ def load_history() -> int:
                       error=rec.get("error"), created_at=rec.get("createdAt") or 0,
                       translation_file=_loaded_path(rec.get("translationFile")),
                       started_at=rec.get("startedAt"), finished_at=rec.get("finishedAt"),
-                      cancelled=bool(rec.get("cancelled")))
+                      cancelled=bool(rec.get("cancelled")),
+                      metrics=rec.get("metrics") if isinstance(rec.get("metrics"), dict)
+                      else None)
         except (KeyError, TypeError, ValueError):
             continue
         if job.id in JOBS:
@@ -459,6 +465,48 @@ def _of_run(paths, preview: Optional[int]) -> list:
         tag = f".preview{preview}s_"
         return [p for p in paths if tag in Path(p).as_posix()]
     return [p for p in paths if not _PREVIEW_FILE.search(Path(p).as_posix())]
+
+
+def job_metrics(report: dict) -> dict:
+    """What a run measured, from its metrics.json (voxa's RunMetrics), in the console API's
+    shape (audit F-11): seconds per part of the run, lines voiced, seconds per line, quality
+    gate flags, worst drift, device and threads. A part the run didn't reach is None. Pure."""
+    stages = report.get("stages") or {}
+
+    def seconds(*names: str) -> Optional[float]:
+        found = [(stages.get(n) or {}).get("seconds") for n in names if n in stages]
+        found = [s for s in found if isinstance(s, (int, float))]
+        return round(sum(found), 2) if found else None
+
+    drift = report.get("drift_ms") or {}
+    return {
+        "timings": {"pre": seconds("extract_audio", "clean_audio"),
+                    "transcribe": seconds("transcription", "merge_sentences"),
+                    "translate": seconds("translation"),
+                    "synth": seconds("synthesis"),
+                    "assemble": seconds("assembly")},
+        "totalSeconds": report.get("total_seconds"),
+        "phrases": report.get("lines"),
+        "secPerPhrase": report.get("sec_per_line"),
+        "flagged": report.get("flagged"),
+        "maxDriftMs": drift.get("max"),
+        "device": report.get("device"),
+        "threads": report.get("threads"),
+    }
+
+
+def read_job_metrics(job: Job) -> Optional[dict]:
+    """The metrics of the run that just ended: the newest metrics.json of its kind (the whole
+    video's or the preview's) in the job's work dir, or None if it left none."""
+    found = sorted(_of_run(job.work_dir.glob("*_work/metrics.json"), job.config.preview),
+                   key=lambda p: p.stat().st_mtime)
+    if not found:
+        return None
+    try:
+        report = json.loads(found[-1].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return job_metrics(report) if isinstance(report, dict) else None
 
 
 def _translation_path(job: Job) -> Path:
@@ -829,6 +877,7 @@ async def _run_steps(job: Job) -> None:
             job.error = last_error or f"voxa exited with code {code}"
             await _emit(job, {"type": "status", "status": "failed", "error": job.error})
         job.finished_at = time.time()
+        job.metrics = read_job_metrics(job)
         save_job(job)
 
 

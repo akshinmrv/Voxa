@@ -43,7 +43,7 @@ you make them again with `python benchmarks/make_media.py`, `manifest.json` is r
 |---|---|
 | B1 | one dub |
 | B2 | three dubs at once, each using every core (`--threads <all cores>`), as Voxa did before its thread budget |
-| B3 | three dubs at once, each with its share of the cores (`VOXA_PARALLEL_JOBS=3`, the thread budget) |
+| B3 | three dubs at once, each with its share of the CPUs it can use (`VOXA_PARALLEL_JOBS=3`, the thread budget; since audit phase 1 the CPUs are the container's quota) |
 | B4 | B3 with a shared model pool and batched synthesis. Not built yet (audit phase 3), so `run.py` refuses it |
 
 A dub starts in a new folder with a fresh copy of the video, so nothing is resumed. The
@@ -57,7 +57,7 @@ From each dub's `<video>_work/metrics.json`:
 - lines voiced and seconds per line;
 - median and worst drift;
 - quality-gate flags;
-- peak memory and VRAM;
+- peak memory, and the VRAM of the `voxa` process (an engine worker's isn't in it);
 - the device and the threads.
 
 From the run itself:
@@ -65,7 +65,9 @@ From the run itself:
 - with `--price-per-hour`, a cost per video minute.
 
 From the machine, where it has them (otherwise `null`):
-- GPU `sm` average and p95 from `nvidia-smi dmon -s u`;
+- GPU `sm` average and p95, and the whole GPU's peak memory (every process's, the engine
+  workers' too), from `nvidia-smi dmon -s um`;
+- the CPU quota (cgroup v2 `cpu.max` or v1 CFS);
 - CPU throttling from the cgroup's `cpu.stat` (v1 or v2);
 - thread counts of the dubs and everything they started (psutil, else `/proc`).
 
@@ -106,6 +108,14 @@ translates for itself instead.
 
 An API key for the translator is read from the environment, as `voxa` reads it. The
 harness never prints or stores one.
+
+Each run carries a label, by default the commit it ran (`--label` sets another). In
+`REPORT.md` every label gets its own columns, so runs before and after a change stand side
+by side, and a scenario run more than once under one label shows the mean of its runs and
+their range: `270 [251–290, n=2]`. One run of the same scenario can differ from the next by
+about 15% (two B1 runs on the A100 baseline took 251 s and 291 s), so run a scenario at
+least twice before calling a smaller change a gain. A table is per CPU and GPU model; the
+driver, kernel and CPU quota of each run are listed under it.
 
 Keep the files in `results/`, and say what the machine was. `run.py` records the OS, CPU,
 GPU, Python, ffmpeg and Voxa versions, but not the price or the provider.

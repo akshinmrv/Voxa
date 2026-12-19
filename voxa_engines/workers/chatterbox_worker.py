@@ -17,6 +17,14 @@ import sys
 import traceback
 
 
+def _use_thread_budget(torch) -> None:
+    """Keep to the threads Voxa gave this worker: OMP_NUM_THREADS, its share of the CPUs
+    (audit F-01). Without it torch sizes its pool from every core the machine shows."""
+    threads = os.environ.get("OMP_NUM_THREADS", "")
+    if threads.isdigit() and int(threads) > 0:
+        torch.set_num_threads(int(threads))
+
+
 def guard_short_lines() -> None:
     """Chatterbox (0.1.7), once a line is said, looks for repetition among its text's tokens
     but the last five (A[..., :-5]). On a line of five tokens or fewer ("3.", "Evet.") that is
@@ -66,6 +74,7 @@ def main() -> None:
         try:
             if command == "load":
                 import torch
+                _use_thread_budget(torch)
                 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
                 device = request.get("device") or ("cuda" if torch.cuda.is_available() else "cpu")
                 model = ChatterboxMultilingualTTS.from_pretrained(device=device)

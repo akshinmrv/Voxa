@@ -99,6 +99,15 @@ def test_parse_dmon_reads_the_sm_column():
     assert run.parse_dmon("") == []
 
 
+def test_parse_dmon_reads_the_whole_gpus_memory():
+    text = ("# gpu    sm   mem   enc   dec   jpg   ofa    fb  bar1  ccpm\n"
+            "# Idx     %     %     %     %     %     %    MB    MB    MB\n"
+            "    0     0     0     0     0     0     0  6787     5     0\n"
+            "    0   100    41     0     0     0     0 29341     5     0\n")
+    assert run.parse_dmon(text, "fb") == [6787.0, 29341.0]
+    assert run.parse_dmon(text) == [0.0, 100.0]
+
+
 def test_p95_and_summary():
     assert run.p95([]) is None
     assert run.p95([5]) == 5
@@ -140,20 +149,50 @@ def test_change_shows_percent_against_the_baseline():
     assert run.change(7, None) == "7"
 
 
+def _result(scenario, wall, started, label=None, gpu="G, 595.1, 80 GB", os_name="Linux"):
+    return {"scenario": scenario, "started": started, "lang": "de", "tts": "voxcpm",
+            "quality_gate": True, "video": {"id": "talk-03m"}, "label": label,
+            "machine": {"cpu": "X", "gpu": gpu, "os": os_name, "cpu_quota": 31.1},
+            "summary": {"wall_seconds": wall, "drift_ms": {"median": 1, "max": 2}},
+            "terms": {"translator": "ollama", "asr": {"heard": 99, "said": 100},
+                      "translation": {"kept": 90, "used": 100, "missed": ["Windows"]}}}
+
+
 def test_report_puts_scenarios_side_by_side():
-    def result(scenario, wall, started):
-        return {"scenario": scenario, "started": started, "lang": "de", "tts": "voxcpm",
-                "quality_gate": True, "video": {"id": "talk-03m"},
-                "machine": {"cpu": "X", "gpu": "G", "os": "Linux"},
-                "summary": {"wall_seconds": wall, "drift_ms": {"median": 1, "max": 2}},
-                "terms": {"translator": "ollama", "asr": {"heard": 99, "said": 100},
-                          "translation": {"kept": 90, "used": 100, "missed": ["Windows"]}}}
-    md = run.report([result("B1", 100, "2026-12-18T10:00"), result("B3", 80, "2026-12-18T11:00"),
-                     result("B1", 999, "2026-12-17T10:00"), {"video": "terms only"}])
+    md = run.report([_result("B1", 100, "2026-12-18T10:00"),
+                     _result("B3", 80, "2026-12-18T11:00"), {"video": "terms only"}])
     assert "| Metric | B1 | B3 |" in md
-    assert "| Wall time (s) | 100 (+0%) | 80 (-20%) |" in md     # the latest B1, not 999
+    assert "| Wall time (s) | 100 (+0%) | 80 (-20%) |" in md
     assert "heard 99/100, kept in translation 90/100; missed: Windows" in md
+    assert "- G, 595.1, 80 GB; Linux; CPU quota 31.1" in md
     assert run.report([]).endswith("No results yet.\n")
+
+
+def test_a_repeated_run_shows_its_mean_and_range_not_only_the_last():
+    md = run.report([_result("B1", 250, "2026-12-19T11:06"), _result("B1", 290, "2026-12-19T11:24"),
+                     _result("B3", 340, "2026-12-19T11:18")])
+    assert "| Wall time (s) | 270 [250–290, n=2] (+0%) | 340 (+26%) |" in md
+    assert "| Drift max (ms) | 2 [n=2] (+0%) | 2 (+0%) |" in md
+
+
+def test_a_later_change_gets_its_own_columns_on_another_pod():
+    md = run.report([_result("B1", 250, "2026-12-19T11:06"),
+                     _result("B3", 340, "2026-12-19T11:18"),
+                     # after the change: another pod, another driver and kernel, same GPU
+                     _result("B3", 300, "2026-12-20T09:00", label="abc1234",
+                             gpu="G, 600.0, 80 GB", os_name="Linux-6.9"),
+                     _result("B3", 280, "2026-12-20T09:30", label="abc1234",
+                             gpu="G, 600.0, 80 GB", os_name="Linux-6.9")])
+    assert md.count("## talk-03m") == 1
+    assert "| Metric | B1 | B3 | B3 @abc1234 |" in md
+    assert "| Wall time (s) | 250 (+0%) | 340 (+36%) | 290 [280–300, n=2] (+16%) |" in md
+
+
+@pytest.mark.parametrize("values, baseline, text", [
+    ([None], 5, "–"), ([7], None, "7"), ([150], 100, "150 (+50%)"),
+    ([1, 3], 2, "2 [1–3, n=2] (+0%)"), ([4, 4], None, "4 [n=2]")])
+def test_cell(values, baseline, text):
+    assert run.cell(values, baseline) == text
 
 
 # ── the videos ──
