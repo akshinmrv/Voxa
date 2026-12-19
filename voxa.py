@@ -1303,9 +1303,10 @@ class Logger:
 
 
 # ── Threads and metrics (audit WP-06, F-01) ──
-# The thread pools the budget sets, in the processes a run starts.
+# The thread pools the budget sets, in the processes a run starts. torch.compile's own pool
+# of compiling processes (TORCHINDUCTOR_COMPILE_THREADS) is sized from the visible cores too.
 THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
-              "NUMEXPR_NUM_THREADS")
+              "NUMEXPR_NUM_THREADS", "TORCHINDUCTOR_COMPILE_THREADS")
 
 
 def parse_cpu_max(text: str) -> Optional[float]:

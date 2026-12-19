@@ -31,8 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `os.cpu_count()` is the host's cores: on a pod with a 31-CPU quota it said 256, so three
   dubs at once took 85 threads each. Voxa now takes the fewest of the cores it sees, its CPU
   affinity and its cgroup CPU quota (v2 `cpu.max` or v1 CFS, on its own cgroup and the ones
-  above it), and passes the budget to `OPENBLAS_NUM_THREADS` and `NUMEXPR_NUM_THREADS` as
-  well as `OMP_NUM_THREADS` and `MKL_NUM_THREADS`. Each
+  above it), and passes the budget to `OPENBLAS_NUM_THREADS`, `NUMEXPR_NUM_THREADS` and
+  `TORCHINDUCTOR_COMPILE_THREADS` as well as `OMP_NUM_THREADS` and `MKL_NUM_THREADS`. Each
   engine worker sets torch's threads from it. A value you set is never overwritten. Off a
   container (Windows, macOS, a desktop Linux) the number is the same as before.
 

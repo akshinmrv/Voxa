@@ -234,7 +234,8 @@ in its history. A run uses the CPUs it can really use unless `--threads N` says 
 container that is its CPU quota, not the host's cores it can see, and with a CPU affinity
 (`taskset`) the cores it may run on. The console shares them among the dubs it runs at once.
 The budget goes to torch and, through `OMP_NUM_THREADS`, `MKL_NUM_THREADS`,
-`OPENBLAS_NUM_THREADS` and `NUMEXPR_NUM_THREADS`, to the engines a run starts; any of them you set is kept. `voxa doctor` shows the quota, the cores
+`OPENBLAS_NUM_THREADS`, `NUMEXPR_NUM_THREADS` and `TORCHINDUCTOR_COMPILE_THREADS`, to the
+engines a run starts; any of them you set is kept. `voxa doctor` shows the quota, the cores
 it sees and the budget. `benchmarks/` compares runs on fixed test videos (see
 [benchmarks/README.md](../benchmarks/README.md)).
 

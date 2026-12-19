@@ -41,7 +41,7 @@ def test_the_budget_goes_to_torch_and_to_the_engines_it_starts(torch):
     assert torch.threads == 4
     assert {env[name] for name in voxa.THREAD_ENV} == {"4"}
     assert set(voxa.THREAD_ENV) >= {"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
-                                    "NUMEXPR_NUM_THREADS"}
+                                    "NUMEXPR_NUM_THREADS", "TORCHINDUCTOR_COMPILE_THREADS"}
 
 
 def test_a_thread_count_the_user_set_is_kept(torch):
@@ -51,9 +51,10 @@ def test_a_thread_count_the_user_set_is_kept(torch):
 
 
 def test_threads_asked_for_are_used_without_overwriting_what_was_set(torch):
-    env = {"MKL_NUM_THREADS": "7"}
+    env = {"MKL_NUM_THREADS": "7", "TORCHINDUCTOR_COMPILE_THREADS": "1"}
     assert voxa.apply_thread_budget(5, environ=env) == (5, "--threads")
-    assert env == {"MKL_NUM_THREADS": "7", "OMP_NUM_THREADS": "5", "OPENBLAS_NUM_THREADS": "5",
+    assert env == {"MKL_NUM_THREADS": "7", "TORCHINDUCTOR_COMPILE_THREADS": "1",
+                   "OMP_NUM_THREADS": "5", "OPENBLAS_NUM_THREADS": "5",
                    "NUMEXPR_NUM_THREADS": "5"} and torch.threads == 5
 
 
@@ -148,7 +149,7 @@ def test_a_quota_sets_the_budget_and_says_so(monkeypatch):
     env = {"VOXA_PARALLEL_JOBS": "3"}
     assert voxa.apply_thread_budget(environ=env) == (
         10, "31 of 256 cores (CPU quota) / 3 dubs at once")
-    assert env["OPENBLAS_NUM_THREADS"] == "10"
+    assert env["TORCHINDUCTOR_COMPILE_THREADS"] == "10"
 
 
 @pytest.mark.parametrize("limits, text", [
