@@ -624,7 +624,8 @@
       "doneAt": "{when} · {took}",
       "stepShort": "{n}/7 · {name}",
       "moreFor": "{name}: diğer işlemler",
-      "retryFailed": "Yeniden başlatılamadı: {reason}"
+      "retryFailed": "Yeniden başlatılamadı: {reason}",
+      "zip": "{count} dublaj ZIP olarak"
     },
     "models": {
       "title": "Motorlar",
@@ -751,7 +752,7 @@
         "workersLabel": "Paralel konuşma istekleri",
         "workersHint": "Bulut motorlar (OpenAI, Edge) aynı anda kaç segment sentezler. Varsayılan 4; aralık 1–16. Yüksek daha hızlıdır ama API oran sınırına takılabilir. Çevrimdışı motorlar dikkate almaz.",
         "concurrentLabel": "Aynı anda dublajlanan videolar",
-        "concurrentHint": "Kaç iş sıraya girmeden paralel çalışır. Varsayılan 1; aralık 1–4. Artırmak, motorlar ağı beklerken (bulut çeviri ve konuşma) yardımcı olur; beklemediklerinde bellek harcar — her iş kendi Whisper modelini yükler. Aynı videonun iki dublajı her zaman arka arkaya çalışır.",
+        "concurrentHint": "Sıra beklemeden aynı anda kaç videonun dublajlanacağı. Boş bırakılırsa bu bilgisayarın kaldırabileceği kadardır: her 8 CPU ve 6 GB GPU belleği için bir, NVIDIA GPU yoksa bir (gösterilen sayı). Her dublaj kendi Whisper modelini yükler; sesler ortaktır. Aynı videonun iki dublajı her zaman art arda çalışır.",
         "uploadLimitLabel": "En büyük video, GB",
         "uploadLimitHint": "Daha büyük bir yükleme, diskte yeri olmayan bir yükleme gibi, hiçbir kısmı okunmadan reddedilir. Boşsa 20 GB.",
         "qualityGateLabel": "Kalite denetimi (puanla ve konuşmayı yeniden dene)",
@@ -759,7 +760,12 @@
         "autoDownloadLabel": "Her dublajı otomatik kaydet",
         "autoDownloadHint": "İş bittiğinde video, İndir düğmesine basmadan indirilenler klasörüne kaydedilir. Yalnızca konsol açıkken çalışır ve tarayıcı birkaç dosyayı aynı anda kaydetmeden önce izin isteyebilir.",
         "checkUpdatesLabel": "Güncellemeleri denetle",
-        "checkUpdatesHint": "Voxa günde bir kez PyPI'a en yeni voxa-dub sürümünü sorar ve sizinkinden yenisi çıktığında burada haber verir. PyPI her indirmede gördüğünü (IP adresinizi) ve bu Voxa'nın sürümünü görür; videolarınız ve ayarlarınız hakkında hiçbir şey gönderilmez. VOXA_NO_UPDATE_CHECK=1 bunu komut satırı için de kapatır."
+        "checkUpdatesHint": "Voxa günde bir kez PyPI'a en yeni voxa-dub sürümünü sorar ve sizinkinden yenisi çıktığında burada haber verir. PyPI her indirmede gördüğünü (IP adresinizi) ve bu Voxa'nın sürümünü görür; videolarınız ve ayarlarınız hakkında hiçbir şey gönderilmez. VOXA_NO_UPDATE_CHECK=1 bunu komut satırı için de kapatır.",
+        "minFreeLabel": "Korunacak boş alan (GB)",
+        "minFreeHint": "Diskte bundan ya da videosunun iki katından az boş alan varken dublaj kuyrukta bekler ve yer açılınca kendiliğinden başlar. Varsayılan 5.",
+        "cleanAfterLabel": "İndirmeden sonra sil (saat)",
+        "cleanAfterHint": "Dublajın videosu indirildikten (indirme düğmesi ya da ZIP ile; burada izlemek sayılmaz) kaç saat sonra dosyaları ve klasörü silinsin. Boş bırakılırsa saklanır.",
+        "cleanAfterNever": "asla"
       },
       "appearance": {
         "theme": "Tema",
@@ -905,7 +911,8 @@
       "settings": "Ayarlar",
       "waitingReview": "Çeviriyi kontrol etmenizi bekliyor.",
       "retry": "Yeniden dene",
-      "runAgain": "Yeniden başlat"
+      "runAgain": "Yeniden başlat",
+      "waitingDisk": "Disk alanı bekleniyor: yer açılınca kendiliğinden başlayacak"
     },
     "update": {
       "title": "Voxa {latest} çıktı",

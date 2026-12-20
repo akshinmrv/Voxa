@@ -32,6 +32,15 @@ def _no_pypi(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _room_on_disk(monkeypatch):
+    """The console holds a dub while the disk is short (voxa_server.disk_shortfall); a test's
+    queue mustn't wait on the developer's disk. Tests of the guard pass the free space."""
+    server = sys.modules.get("voxa_server")
+    if server is not None:
+        monkeypatch.setattr(server, "disk_free", lambda: 1 << 40)
+
+
+@pytest.fixture(autouse=True)
 def _keep_voxa_logging(monkeypatch):
     """voxa.main() points Voxa's logger at the run's log file and stops it propagating. Put it
     back afterwards, or later tests' caplog no longer hears it."""

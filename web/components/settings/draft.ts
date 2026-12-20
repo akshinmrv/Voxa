@@ -23,6 +23,8 @@ export type Values = {
   ttsWorkers: string;
   maxConcurrentJobs: string;
   maxUploadGB: string;
+  minFreeGB: string;
+  cleanAfterDownloadHours: string;
   /** Each LLM provider's default model, by provider. */
   models: Record<string, string>;
 };
@@ -51,6 +53,8 @@ export function savedValues(settings: VoxaSettings, providers: string[]): Values
     ttsWorkers: num(settings.advanced?.ttsWorkers),
     maxConcurrentJobs: num(settings.advanced?.maxConcurrentJobs),
     maxUploadGB: num(settings.advanced?.maxUploadGB),
+    minFreeGB: num(settings.advanced?.minFreeGB),
+    cleanAfterDownloadHours: num(settings.advanced?.cleanAfterDownloadHours),
     models: Object.fromEntries(
       providers.map((pid) => [pid, settings.providers?.[pid]?.model ?? ""]),
     ),
@@ -107,6 +111,9 @@ export function toPatch(draft: Draft, saved: Values): SettingsPatch {
   if (changed.has("ttsWorkers")) advanced.ttsWorkers = toNumber(v.ttsWorkers);
   if (changed.has("maxConcurrentJobs")) advanced.maxConcurrentJobs = toNumber(v.maxConcurrentJobs);
   if (changed.has("maxUploadGB")) advanced.maxUploadGB = toNumber(v.maxUploadGB);
+  if (changed.has("minFreeGB")) advanced.minFreeGB = toNumber(v.minFreeGB);
+  if (changed.has("cleanAfterDownloadHours"))
+    advanced.cleanAfterDownloadHours = toNumber(v.cleanAfterDownloadHours);
   if (Object.keys(advanced).length) patch.advanced = advanced;
   const models = [...changed].filter((c) => c.startsWith("models."));
   if (models.length) {

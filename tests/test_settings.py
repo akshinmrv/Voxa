@@ -66,7 +66,8 @@ def test_missing_keys_backfilled_from_defaults(store):
     assert s["advanced"] == {"speechRate": None, "qualityGate": False, "ttsWorkers": None,
                              "maxConcurrentJobs": None, "autoDownload": False,
                              "checkUpdates": True, "device": None,
-                             "maxUploadGB": None}
+                             "maxUploadGB": None, "minFreeGB": None,
+                             "cleanAfterDownloadHours": None}
 
 
 def test_invalid_file_falls_back_to_defaults(store):
@@ -505,16 +506,41 @@ def test_build_options_reports_diarize_availability():
 
 
 # ── Concurrent dubbing jobs ──────────────────────────────
-def test_max_concurrent_jobs_defaults_and_clamps():
-    assert srv.max_concurrent_jobs({}) == srv.CONCURRENT_JOBS_DEFAULT
-    assert srv.max_concurrent_jobs({"advanced": {"maxConcurrentJobs": 3}}) == 3
+def test_max_concurrent_jobs_defaults_and_clamps(monkeypatch):
+    monkeypatch.setattr(srv, "auto_concurrent_jobs", lambda: 3)
+    assert srv.max_concurrent_jobs({}) == 3                 # what the machine can take
+    assert srv.max_concurrent_jobs({"advanced": {"maxConcurrentJobs": 2}}) == 2
     # Out-of-range and junk values fall back to something safe rather than raising.
     assert srv.max_concurrent_jobs({"advanced": {"maxConcurrentJobs": 99}}) == \
         srv.CONCURRENT_JOBS_MAX
     assert srv.max_concurrent_jobs({"advanced": {"maxConcurrentJobs": 0}}) == \
         srv.CONCURRENT_JOBS_MIN
-    assert srv.max_concurrent_jobs({"advanced": {"maxConcurrentJobs": "x"}}) == \
-        srv.CONCURRENT_JOBS_DEFAULT
+    assert srv.max_concurrent_jobs({"advanced": {"maxConcurrentJobs": "x"}}) == 3
+
+
+@pytest.mark.parametrize("cpus, gpu_gb, dubs", [
+    (12, None, 1),          # no NVIDIA GPU: Whisper and the voices are on the CPU
+    (12, 8.0, 1),           # a laptop GPU: one 6 GB dub
+    (31, 80.0, 3),          # the A100 pod: 31 CPUs of quota
+    (256, 80.0, 4),         # the ceiling
+    (4, 24.0, 1),           # few CPUs
+])
+def test_the_automatic_limit_follows_the_cpus_and_the_gpu(cpus, gpu_gb, dubs):
+    assert srv.concurrency_for(cpus, gpu_gb) == dubs
+
+
+def test_a_server_may_raise_the_ceiling(monkeypatch):
+    monkeypatch.setenv("VOXA_MAX_CONCURRENT_JOBS", "8")
+    assert srv._concurrent_jobs_ceiling() == 8
+    monkeypatch.setenv("VOXA_MAX_CONCURRENT_JOBS", "99")
+    assert srv._concurrent_jobs_ceiling() == 16
+    monkeypatch.setenv("VOXA_MAX_CONCURRENT_JOBS", "lots")
+    assert srv._concurrent_jobs_ceiling() == 4
+
+
+def test_the_console_is_told_the_automatic_limit(monkeypatch):
+    monkeypatch.setattr(srv, "auto_concurrent_jobs", lambda: 3)
+    assert srv.build_options()["concurrency"] == {"auto": 3, "max": srv.CONCURRENT_JOBS_MAX}
 
 
 def _peak_in_flight(work_dirs, limit, monkeypatch):

@@ -624,7 +624,8 @@
       "doneAt": "{when} · {took}",
       "stepShort": "{n}/7 · {name}",
       "moreFor": "{name}: digər əməllər",
-      "retryFailed": "Yenidən başlatmaq alınmadı: {reason}"
+      "retryFailed": "Yenidən başlatmaq alınmadı: {reason}",
+      "zip": "{count} dublyaj ZIP-də"
     },
     "models": {
       "title": "Mühərriklər",
@@ -751,7 +752,7 @@
         "workersLabel": "Paralel nitq sorğuları",
         "workersHint": "Bulud mühərrikləri (OpenAI, Edge) eyni anda neçə sətri səsləndirir. Defolt 4; aralıq 1–16. Çox olanda daha sürətlidir, amma API-nin sorğu limitinə çata bilər. Oflayn mühərriklər bunu nəzərə almır.",
         "concurrentLabel": "Eyni anda dublyaj olunan videolar",
-        "concurrentHint": "Neçə iş növbə gözləmədən paralel işləyir. Defolt 1; aralıq 1–4. Mühərriklər şəbəkəni gözləyəndə (buludda tərcümə və nitq) artırmaq kömək edir, gözləməyəndə isə yaddaş aparır: hər iş öz Whisper modelini yükləyir. Eyni videonun iki dublyajı həmişə bir-birinin ardınca işləyir.",
+        "concurrentHint": "Növbə gözləmədən eyni anda neçə videonun dublyaj olunacağı. Boş qalanda bu kompüterin götürə bildiyi qədərdir: hər 8 CPU və 6 GB GPU yaddaşı üçün bir, NVIDIA GPU olmadan isə bir (göstərilən rəqəm). Hər dublyaj öz Whisper modelini yükləyir, səslər isə ortaqdır. Eyni videonun iki dublyajı həmişə bir-birinin ardınca gedir.",
         "uploadLimitLabel": "Ən böyük video, GB",
         "uploadLimitHint": "Daha böyük yükləmə, eləcə də diskdə yeri olmayan yükləmə, heç nə oxunmadan rədd edilir. Boş qalsa, 20 GB-dır.",
         "qualityGateLabel": "Keyfiyyət nəzarəti (qiymətləndir və yenidən səsləndir)",
@@ -759,7 +760,12 @@
         "autoDownloadLabel": "Hər dublyajı avtomatik yadda saxla",
         "autoDownloadHint": "İş bitəndə video Endir düyməsinə basmadan endirmələr qovluğuna yazılır. Yalnız konsol açıq olanda işləyir və brauzer bir neçə faylı eyni anda saxlamazdan əvvəl icazə soruşa bilər.",
         "checkUpdatesLabel": "Yeniləmələri yoxla",
-        "checkUpdatesHint": "Voxa gündə bir dəfə PyPI-dan voxa-dub-ın ən yeni versiyasını soruşur və sizinkindən yenisi çıxanda burada xəbər verir. PyPI istənilən yükləmədə gördüyünü (IP ünvanınızı) və bu Voxa-nın versiyasını görür; videolarınız və ayarlarınız haqqında heç nə göndərilmir. VOXA_NO_UPDATE_CHECK=1 onu komanda sətri üçün də söndürür."
+        "checkUpdatesHint": "Voxa gündə bir dəfə PyPI-dan voxa-dub-ın ən yeni versiyasını soruşur və sizinkindən yenisi çıxanda burada xəbər verir. PyPI istənilən yükləmədə gördüyünü (IP ünvanınızı) və bu Voxa-nın versiyasını görür; videolarınız və ayarlarınız haqqında heç nə göndərilmir. VOXA_NO_UPDATE_CHECK=1 onu komanda sətri üçün də söndürür.",
+        "minFreeLabel": "Saxlanılacaq boş yer (GB)",
+        "minFreeHint": "Diskdə bundan, ya da videosunun iki qatından az boş yer olanda dublyaj növbədə gözləyir və yer açılan kimi özü başlayır. Defolt 5.",
+        "cleanAfterLabel": "Yüklənəndən sonra silmək (saat)",
+        "cleanAfterHint": "Dublyajın videosu yükləndikdən (yükləmə düyməsi və ya ZIP ilə; burada baxmaq sayılmır) neçə saat sonra faylları və qovluğu silinsin. Boş qalanda saxlanılır.",
+        "cleanAfterNever": "heç vaxt"
       },
       "appearance": {
         "theme": "Tema",
@@ -905,7 +911,8 @@
       "settings": "Ayarlar",
       "waitingReview": "Tərcüməni yoxlamağınızı gözləyir.",
       "retry": "Yenidən cəhd et",
-      "runAgain": "Yenidən başlat"
+      "runAgain": "Yenidən başlat",
+      "waitingDisk": "Disk yeri gözlənilir: yer açılan kimi özü başlayacaq"
     },
     "update": {
       "title": "Voxa {latest} çıxıb",

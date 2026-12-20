@@ -281,6 +281,11 @@ export const jobEventsUrl = (id: string) => `${API_BASE}/api/jobs/${id}/events`;
 export const sourceVideoUrl = (id: string) => `${API_BASE}/api/jobs/${id}/source`;
 
 export const resultVideoUrl = (id: string) => `${API_BASE}/api/jobs/${id}/result/video`;
+/** The video as a download, not for the player: the dub then counts as downloaded. */
+export const resultDownloadUrl = (id: string) => `${resultVideoUrl(id)}?download=1`;
+/** Finished dubs as one ZIP: each one's video and subtitles. */
+export const resultsZipUrl = (ids: string[]) =>
+  `${API_BASE}/api/results.zip?ids=${ids.map(encodeURIComponent).join(",")}`;
 /** The subtitles as WebVTT, for the browser's video player. */
 export const resultVttUrl = (id: string) => `${API_BASE}/api/jobs/${id}/result/vtt`;
 export const resultSrtUrl = (id: string) => `${API_BASE}/api/jobs/${id}/result/srt`;

@@ -624,7 +624,8 @@
       "doneAt": "{when} · {took}",
       "stepShort": "{n}/7 · {name}",
       "moreFor": "More for {name}",
-      "retryFailed": "Couldn't run it again: {reason}"
+      "retryFailed": "Couldn't run it again: {reason}",
+      "zip": "ZIP of {count}"
     },
     "models": {
       "title": "Engines",
@@ -751,7 +752,7 @@
         "workersLabel": "Parallel speech requests",
         "workersHint": "How many segments the cloud engines (OpenAI, Edge) synthesize at once. Default 4; range 1–16. Higher is faster but may hit your API rate limit. Offline engines ignore it.",
         "concurrentLabel": "Videos dubbed at once",
-        "concurrentHint": "How many jobs run in parallel instead of queueing. Default 1; range 1–4. Raising it helps when the engines wait on the network (cloud translation and speech) and costs memory when they don't — each job loads its own Whisper model. Two dubs of the same video always run one after the other.",
+        "concurrentHint": "How many videos are dubbed in parallel instead of queueing. Left empty, it is what this computer can take: one per 8 CPUs and 6 GB of GPU memory, and one without an NVIDIA GPU (the number shown). Each dub loads its own Whisper model; the voices are shared. Two dubs of the same video always run one after the other.",
         "uploadLimitLabel": "Largest video, in GB",
         "uploadLimitHint": "A bigger upload is turned away before any of it is read, and so is one the disk hasn't room for. Empty is 20 GB.",
         "qualityGateLabel": "Quality gate (score & retry speech)",
@@ -759,7 +760,12 @@
         "autoDownloadLabel": "Save each dub automatically",
         "autoDownloadHint": "When a job finishes, its video is saved to your downloads folder without clicking Download. Only works while the console is open, and your browser may ask permission before saving several files at once.",
         "checkUpdatesLabel": "Check for updates",
-        "checkUpdatesHint": "Once a day, Voxa asks PyPI which voxa-dub is the newest and tells you here when it's newer than yours. PyPI sees what any download shows it (your IP address) and this Voxa's version; nothing about your videos or settings is sent. VOXA_NO_UPDATE_CHECK=1 turns it off for the command line as well."
+        "checkUpdatesHint": "Once a day, Voxa asks PyPI which voxa-dub is the newest and tells you here when it's newer than yours. PyPI sees what any download shows it (your IP address) and this Voxa's version; nothing about your videos or settings is sent. VOXA_NO_UPDATE_CHECK=1 turns it off for the command line as well.",
+        "minFreeLabel": "Free space to keep (GB)",
+        "minFreeHint": "A dub waits in the queue while the disk has less free than this, or than twice its video, and starts by itself once there is room. Default 5.",
+        "cleanAfterLabel": "Remove dubs after download (hours)",
+        "cleanAfterHint": "Hours after a dub's video is downloaded (the download button, or a ZIP; not playing it here) that its files and folder are removed. Empty keeps them.",
+        "cleanAfterNever": "never"
       },
       "appearance": {
         "theme": "Theme",
@@ -905,7 +911,8 @@
       "settings": "Settings",
       "waitingReview": "Waiting for you to check the translation.",
       "retry": "Try again",
-      "runAgain": "Run again"
+      "runAgain": "Run again",
+      "waitingDisk": "Waiting for disk space: it starts by itself once there is room"
     },
     "update": {
       "title": "Voxa {latest} is out",

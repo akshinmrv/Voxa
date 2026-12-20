@@ -191,6 +191,24 @@ with the original voice, it is muted while the original speaks. `--background-vo
 background's level and `--voice-volume` the dub's.
 Measurements are in [INSTALL](INSTALL.md#engines-in-environments-of-their-own).
 
+## On a GPU server
+
+`voxa cloud setup` makes a server, a cloud pod say, ready for the console in one command. It
+keeps everything in one folder, `VOXA_HOME` (`/workspace/voxa` where there is a `/workspace`
+volume, which outlives the pod; else `~/voxa`; `--home` for another): the console's dubs and
+history in `serve/`, the keys in `.env` (copied from `--env-file`, readable by you alone, with
+an access token of its own, `VOXA_TOKEN`), the engines in `engines/` and the models' caches in
+`cache/`. It writes `voxa-serve.sh`, which starts `voxa serve` again whenever it stops; run it
+with `nohup ./voxa-serve.sh >> serve.log 2>&1 &`. Set `VOXA_HOME` yourself for the same folder
+without the script. Without it, nothing moves.
+
+The console runs as many dubs at once as the machine can take unless Settings → Performance
+says otherwise: one per 8 CPUs and 6 GB of GPU memory, up to 4 (`VOXA_MAX_CONCURRENT_JOBS`
+raises that, up to 16), and one without an NVIDIA GPU. A dub waits in the queue while the disk
+has less free than 5 GB or twice its video (Settings → Performance), and starts by itself once
+there is room. The jobs page downloads the finished dubs it shows as one ZIP, and Settings can
+remove a dub's files some hours after its video was downloaded.
+
 ## Configuration
 
 **API keys** go in a `.env` file next to where you run Voxa (copy `.env.example`). Real

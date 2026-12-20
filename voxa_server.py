@@ -22,10 +22,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import functools
 import hashlib
 import json
 import logging
 import os
+import queue
 import re
 import secrets
 import shutil
@@ -39,6 +41,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+import zipfile
 from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -188,6 +191,8 @@ def build_options() -> dict:
         # So Settings can offer the GPUs this machine has: CUDA, or Apple's (MPS).
         "gpu": {"cuda": bool(voxa.torch is not None and voxa.torch.cuda.is_available()),
                 "mps": voxa.mps_usable()},
+        # How many dubs run at once unless Settings say otherwise, and the most they may.
+        "concurrency": {"auto": auto_concurrent_jobs(), "max": CONCURRENT_JOBS_MAX},
         # So the Studio can say Whisper runs as faster-whisper, which it does on a CUDA GPU.
         "fasterWhisper": voxa._has_module("faster_whisper"),
     }
@@ -200,7 +205,9 @@ def build_options() -> dict:
 STEP_RE = re.compile(r"\[(\d)/7\]")
 TOTAL_STEPS = 7
 
-WORKSPACE = Path.cwd() / ".voxa_serve"
+# VOXA_HOME's serve/ when it is set (audit F-10), else .voxa_serve in the folder Voxa starts in.
+WORKSPACE = (Path(os.environ["VOXA_HOME"]).expanduser() / "serve"
+             if os.environ.get("VOXA_HOME", "").strip() else Path.cwd() / ".voxa_serve")
 UPLOAD_DIR = WORKSPACE / "uploads"
 JOBS_DIR = WORKSPACE / "jobs"
 
@@ -208,17 +215,58 @@ JOBS_DIR = WORKSPACE / "jobs"
 # leave free besides; an upload no dub has taken this long after is a leftover.
 UPLOAD_LIMIT_GB_DEFAULT = 20
 UPLOAD_LIMIT_GB_RANGE = (1, 1000)
+# A dub waits in the queue while the disk has less free than this (Settings → Performance), or
+# than twice its video, whichever is more (audit F-10): a full disk fails a dub halfway.
+MIN_FREE_GB_DEFAULT = 5
+MIN_FREE_GB_RANGE = (1, 1000)
+DISK_RECHECK_S = 30.0
 FREE_SPACE_MARGIN = 1 << 30
 LEFTOVER_UPLOAD_AGE_S = 24 * 3600
 
 # Dubbing is heavy (each job is a separate process with its own Whisper model), so the number
-# of dubs running at once is bounded. The default is one — the machine isn't thrashed unless
-# the operator opts in — and the ceiling is deliberately low, since raising it trades memory
-# and CPU for throughput. The limit is read when a job starts, so a change in Settings applies
-# to the next job without restarting the server.
+# of dubs running at once is bounded. Unless Settings say otherwise it is what the machine can
+# take (auto_concurrent_jobs, audit F-08): one without an NVIDIA GPU. The ceiling is 4, or
+# VOXA_MAX_CONCURRENT_JOBS (up to 16) on a server that can take more. The limit is read when a
+# job starts, so a change in Settings applies to the next job without restarting the server.
 CONCURRENT_JOBS_MIN = 1
-CONCURRENT_JOBS_MAX = 4
+
+
+def _concurrent_jobs_ceiling() -> int:
+    try:
+        return max(1, min(16, int(os.environ.get("VOXA_MAX_CONCURRENT_JOBS", "4"))))
+    except ValueError:
+        return 4
+
+
+CONCURRENT_JOBS_MAX = _concurrent_jobs_ceiling()
 CONCURRENT_JOBS_DEFAULT = 1
+DUB_CPUS = 8         # the CPUs a dub gets at least, in the automatic limit
+DUB_GPU_GB = 6.0     # the GPU memory a dub may take: Whisper, the gate's ASR, a Chatterbox worker
+
+
+def concurrency_for(cpus: int, gpu_gb: Optional[float]) -> int:
+    """How many dubs this machine runs at once by default: one per DUB_CPUS CPUs it may use and
+    per DUB_GPU_GB of its GPU's memory, up to CONCURRENT_JOBS_MAX; one without an NVIDIA GPU,
+    where Whisper and the voices run on the CPU. On an A100 pod with a 31-CPU quota that is 3,
+    and three 10-minute dubs at once took 621 s there against 273 s for one alone, 819 s for
+    three in a row (benchmarks/results/2026-12-20-145207-B4-talk-10m-tr.json). Pure."""
+    if not gpu_gb:
+        return CONCURRENT_JOBS_DEFAULT
+    return max(CONCURRENT_JOBS_MIN, min(CONCURRENT_JOBS_MAX, cpus // DUB_CPUS,
+                                        int(gpu_gb // DUB_GPU_GB)))
+
+
+@functools.lru_cache(maxsize=1)
+def auto_concurrent_jobs() -> int:
+    """concurrency_for this machine: the CPUs Voxa may use and its first CUDA GPU's memory."""
+    torch = voxa.torch
+    gpu_gb = None
+    try:
+        if torch is not None and torch.cuda.is_available():
+            gpu_gb = torch.cuda.get_device_properties(0).total_memory / (1 << 30)
+    except Exception:
+        gpu_gb = None
+    return concurrency_for(voxa.effective_cpus(), gpu_gb)
 
 _JOB_SLOTS: Optional[asyncio.Condition] = None
 _running_jobs = 0
@@ -308,6 +356,10 @@ class Job:
     cancelled: bool = False
     # What its last run measured (job_metrics of its metrics.json; audit F-11), None before.
     metrics: Optional[dict] = None
+    # Why a queued job isn't running yet besides the queue: the disk is short. Never saved.
+    waiting: Optional[str] = None
+    # When its video was last downloaded (not played), for cleanAfterDownloadHours.
+    downloaded_at: Optional[float] = None
     # The run going on now, to stop it: its task and its voxa process. Never saved.
     task: Optional[asyncio.Task] = field(default=None, repr=False, compare=False)
     process: Optional[object] = field(default=None, repr=False, compare=False)
@@ -331,6 +383,7 @@ class Job:
             "queuePosition": queue_position(self),
             "cancelled": self.cancelled,
             "metrics": self.metrics,
+            "waiting": self.waiting,
         }
 
 
@@ -402,6 +455,7 @@ def save_job(job: Job) -> None:
         "startedAt": job.started_at,
         "finishedAt": job.finished_at,
         "cancelled": job.cancelled,
+        "downloadedAt": job.downloaded_at,
         "metrics": job.metrics,
         "events": job.events[-HISTORY_EVENTS:],
     }
@@ -442,6 +496,7 @@ def load_history() -> int:
                       translation_file=_loaded_path(rec.get("translationFile")),
                       started_at=rec.get("startedAt"), finished_at=rec.get("finishedAt"),
                       cancelled=bool(rec.get("cancelled")),
+                      downloaded_at=rec.get("downloadedAt"),
                       metrics=rec.get("metrics") if isinstance(rec.get("metrics"), dict)
                       else None)
         except (KeyError, TypeError, ValueError):
@@ -585,18 +640,17 @@ async def _emit(job: Job, event: dict) -> None:
 
 
 def max_concurrent_jobs(settings: Optional[dict] = None) -> int:
-    """How many dubs may run at once (Settings → Advanced), clamped to a safe range.
-    Each concurrent job is a separate process loading its own Whisper model, so the ceiling is
-    low on purpose: concurrency pays off when the engines wait on the network (cloud
-    translation and speech) and costs memory when they don't (local Whisper, Piper, XTTS)."""
+    """How many dubs may run at once: Settings → Advanced, clamped to a safe range, else what
+    this machine can take (auto_concurrent_jobs). Each dub is a process loading its own Whisper
+    model, so the ceiling is low; the voices it shares under the engine pool."""
     src = settings if settings is not None else read_settings()
     raw = (src.get("advanced") or {}).get("maxConcurrentJobs")
     if raw is None:
-        return CONCURRENT_JOBS_DEFAULT
+        return auto_concurrent_jobs()
     try:
         limit = int(raw)
     except (TypeError, ValueError):
-        return CONCURRENT_JOBS_DEFAULT
+        return auto_concurrent_jobs()
     return max(CONCURRENT_JOBS_MIN, min(CONCURRENT_JOBS_MAX, limit))
 
 
@@ -629,6 +683,7 @@ async def _job_gate(job: Job):
     global _running_jobs
     slots = _job_slots()
     async with _workdir_lock(job.work_dir):
+        await _wait_for_disk(job)
         async with slots:
             await slots.wait_for(lambda: _running_jobs < max_concurrent_jobs())
             _running_jobs += 1
@@ -905,7 +960,7 @@ SETTINGS_FILE = WORKSPACE / "settings.json"
 SETTINGS_VERSION = 1
 
 # .env path the settings layer reads/writes; set from --env-file at startup.
-ENV_FILE = ".env"
+ENV_FILE = voxa.default_env_file()
 
 # Only requests from the loopback interface may read or change settings/keys.
 _LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost"}
@@ -935,7 +990,11 @@ def default_settings() -> dict:
                      # Where the local models run (voxa --device); None is "auto".
                      "device": None,
                      # The largest video the console takes, in GB; None is the default.
-                     "maxUploadGB": None},
+                     "maxUploadGB": None,
+                     # Free space below which a dub waits, in GB; None is the default (5).
+                     "minFreeGB": None,
+                     # Hours after its video is downloaded that a dub's files go; None never.
+                     "cleanAfterDownloadHours": None},
     }
 
 
@@ -1480,6 +1539,51 @@ def test_provider(pid: str) -> dict:
 # App
 # --------------------------------------------------------------------------- #
 
+def min_free_bytes(settings: Optional[dict] = None) -> int:
+    """The free space below which a dub waits: Settings → Performance, else the default."""
+    src = settings if settings is not None else read_settings()
+    raw = (src.get("advanced") or {}).get("minFreeGB")
+    low, high = MIN_FREE_GB_RANGE
+    gb = raw if isinstance(raw, int) and low <= raw <= high else MIN_FREE_GB_DEFAULT
+    return gb * (1 << 30)
+
+
+def _gb(size: float) -> str:
+    return f"{size / (1 << 30):.1f} GB"
+
+
+def disk_shortfall(job: "Job", free: Optional[int] = None,
+                   settings: Optional[dict] = None) -> Optional[str]:
+    """Why `job` can't start for the disk: it has less free than min_free_bytes or twice the
+    job's video, whichever is more. None when there is room."""
+    source = job.work_dir / job.file_name if job.file_name else None
+    try:
+        size = source.stat().st_size if source is not None and source.is_file() else 0
+    except OSError:
+        size = 0
+    need = max(min_free_bytes(settings), 2 * size)
+    free = disk_free() if free is None else free
+    if free >= need:
+        return None
+    return (f"Waiting for disk space: {_gb(free)} free, and this dub needs {_gb(need)}. "
+            f"Free some (Settings → Storage), and it starts by itself.")
+
+
+async def _wait_for_disk(job: "Job") -> None:
+    """Hold `job` in the queue while the disk is short, saying why once each time it changes."""
+    while True:
+        reason = await asyncio.to_thread(disk_shortfall, job)
+        if reason is None:
+            if job.waiting:
+                job.waiting = None
+                await _emit(job, {"type": "log", "line": "▶️  The disk has room again"})
+            return
+        if reason.split(":")[0] != (job.waiting or "").split(":")[0]:
+            await _emit(job, {"type": "log", "line": f"⏸️  {reason}"})
+        job.waiting = reason
+        await asyncio.sleep(DISK_RECHECK_S)
+
+
 def upload_limit_bytes(settings: Optional[dict] = None) -> int:
     """The largest video the console takes: Settings → Performance, else the default."""
     src = settings if settings is not None else read_settings()
@@ -1531,7 +1635,54 @@ class UploadGuard:
         await self.app(scope, receive, send)
 
 
-app = FastAPI(title="Voxa operator server", version=voxa.__dict__.get("__version__", "1.0.0"))
+CLEAN_CHECK_S = 600.0
+CLEAN_AFTER_HOURS_RANGE = (1, 8760)
+
+
+def clean_after_download_hours(settings: Optional[dict] = None) -> Optional[int]:
+    """Settings → Storage: how many hours after its video is downloaded a dub's files go;
+    None (the default) keeps them."""
+    src = settings if settings is not None else read_settings()
+    raw = (src.get("advanced") or {}).get("cleanAfterDownloadHours")
+    low, high = CLEAN_AFTER_HOURS_RANGE
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and low <= raw <= high \
+        else None
+
+
+def due_for_cleaning(now: float, settings: Optional[dict] = None) -> List[Job]:
+    """The dubs at rest whose video was downloaded cleanAfterDownloadHours ago or longer."""
+    hours = clean_after_download_hours(settings)
+    if hours is None:
+        return []
+    return [job for job in JOBS.values()
+            if job.downloaded_at and job.status not in ("queued", "running", "review")
+            and now - job.downloaded_at >= hours * 3600]
+
+
+async def _clean_downloaded_dubs() -> None:
+    while True:
+        try:
+            for job in due_for_cleaning(time.time()):
+                gone = remove_job(job, files=True)
+                logging.getLogger("voxa").info(
+                    f"🧹 Removed {job.file_name}'s dub, downloaded "
+                    f"{clean_after_download_hours()} h ago ({len(gone)} files)")
+        except Exception as exc:          # a cleaning pass mustn't stop the next
+            logging.getLogger("voxa").warning(f"Cleaning downloaded dubs failed: {exc}")
+        await asyncio.sleep(CLEAN_CHECK_S)
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    cleaner = asyncio.create_task(_clean_downloaded_dubs())
+    try:
+        yield
+    finally:
+        cleaner.cancel()
+
+
+app = FastAPI(title="Voxa operator server", version=voxa.__dict__.get("__version__", "1.0.0"),
+              lifespan=_lifespan)
 
 # The operator UI is served separately (Next.js dev on :3000, or a static build);
 # allow it to call this local API.
@@ -1636,6 +1787,20 @@ async def put_settings(patch: SettingsPatch, _: None = Depends(require_local)) -
                 raise HTTPException(
                     status_code=422,
                     detail=f"ttsWorkers must be between {TTS_WORKERS_MIN} and {TTS_WORKERS_MAX}.")
+        hours = (data["advanced"] or {}).get("cleanAfterDownloadHours")
+        if hours is not None:
+            low, high = CLEAN_AFTER_HOURS_RANGE
+            if not isinstance(hours, int) or isinstance(hours, bool) or not low <= hours <= high:
+                raise HTTPException(status_code=422,
+                                    detail=f"cleanAfterDownloadHours must be a whole number "
+                                           f"from {low} to {high}.")
+        floor = (data["advanced"] or {}).get("minFreeGB")
+        if floor is not None:
+            low, high = MIN_FREE_GB_RANGE
+            if not isinstance(floor, int) or isinstance(floor, bool) or not low <= floor <= high:
+                raise HTTPException(status_code=422,
+                                    detail=f"minFreeGB must be a whole number from {low} "
+                                           f"to {high}.")
         limit = (data["advanced"] or {}).get("maxUploadGB")
         if limit is not None:
             low, high = UPLOAD_LIMIT_GB_RANGE
@@ -2558,8 +2723,79 @@ def _result(job_id: str, kind: str) -> FileResponse:
 
 
 @app.get("/api/jobs/{job_id}/result/video")
-async def result_video(job_id: str) -> FileResponse:
-    return _result(job_id, "video")
+async def result_video(job_id: str, download: bool = False) -> FileResponse:
+    """The dubbed video. With ?download=1 (the console's download links, not its player) the
+    dub counts as downloaded, for cleanAfterDownloadHours."""
+    response = _result(job_id, "video")
+    if download:
+        _downloaded(JOBS[job_id])
+    return response
+
+
+def _downloaded(job: Job) -> None:
+    job.downloaded_at = time.time()
+    save_job(job)
+
+
+class _ZipSink:
+    """Where zipfile writes a ZIP that goes out as it is made: each block onto a queue the
+    response reads from, so no copy of the videos is kept on disk."""
+
+    def __init__(self, blocks: "queue.Queue[Optional[bytes]]"):
+        self.blocks = blocks
+
+    def write(self, data) -> int:
+        self.blocks.put(bytes(data))
+        return len(data)
+
+    def flush(self) -> None:
+        pass
+
+
+def zip_entries(jobs: List[Job]) -> List[Tuple[str, Path]]:
+    """The files a ZIP of these dubs holds: each one's video and subtitles, in a folder of its
+    own named after its video (and its id, as two dubs may share a name). Pure but for
+    checking the files exist."""
+    entries = []
+    for job in jobs:
+        folder = f"{Path(job.file_name).stem}-{job.id[:8]}"
+        for path in (job.result_video, job.result_srt):
+            if path and path.is_file():
+                entries.append((f"{folder}/{path.name}", path))
+    return entries
+
+
+@app.get("/api/results.zip")
+async def results_zip(ids: str) -> StreamingResponse:
+    """The finished dubs named in `ids` (comma-separated) as one ZIP, made as it downloads
+    (audit F-10). Videos are stored, not compressed: they are compressed already."""
+    jobs = [JOBS[i] for i in dict.fromkeys(x.strip() for x in ids.split(",")) if i in JOBS]
+    entries = zip_entries(jobs)
+    if not entries:
+        raise HTTPException(status_code=404, detail="None of these dubs has a finished file.")
+    blocks: "queue.Queue[Optional[bytes]]" = queue.Queue(maxsize=32)
+
+    def write() -> None:
+        try:
+            with zipfile.ZipFile(_ZipSink(blocks), "w", zipfile.ZIP_STORED,
+                                 allowZip64=True) as archive:
+                for name, path in entries:
+                    archive.write(path, name)
+        finally:
+            blocks.put(None)
+    threading.Thread(target=write, name="results-zip", daemon=True).start()
+
+    async def stream():
+        while True:
+            block = await asyncio.to_thread(blocks.get)
+            if block is None:
+                return
+            yield block
+    for job in jobs:
+        if job.result_video and job.result_video.is_file():
+            _downloaded(job)
+    return StreamingResponse(stream(), media_type="application/zip", headers={
+        "Content-Disposition": 'attachment; filename="voxa-dubs.zip"'})
 
 
 @app.get("/api/jobs/{job_id}/result/srt")
@@ -2814,8 +3050,9 @@ def run_from_cli(argv: List[str], prog: str = "voxa serve") -> int:
     )
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
-    parser.add_argument("--env-file", default=".env",
-                        help="Load API keys from this .env file (default: .env)")
+    parser.add_argument("--env-file", default=voxa.default_env_file(),
+                        help="Load API keys from this .env file (default: .env, or the one in "
+                             "VOXA_HOME)")
     parser.add_argument("--token", default=None,
                         help="The access token the console and API ask for (default: "
                              "VOXA_TOKEN; with neither, a new one whenever --host isn't "

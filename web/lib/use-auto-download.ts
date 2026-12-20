@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { resultVideoUrl } from "./api";
+import { resultDownloadUrl } from "./api";
 import type { JobStatus } from "./types";
 
 /** The shape this hook needs from a job — the list and the detail page both provide it. */
@@ -34,7 +34,7 @@ export function useAutoDownload(jobs: Downloadable[] | undefined, enabled: boole
       // The result endpoint sends Content-Disposition, so the browser saves the file with
       // the name the server chose rather than navigating to it.
       const link = document.createElement("a");
-      link.href = resultVideoUrl(job.id);
+      link.href = resultDownloadUrl(job.id);
       link.download = "";
       document.body.appendChild(link);
       link.click();

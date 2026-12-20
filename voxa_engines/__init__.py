@@ -147,7 +147,10 @@ ENGINES: Dict[str, Engine] = {
 # ── Where an engine lives ─────────────────────────────────
 
 def engines_dir() -> Path:
-    return Path(os.environ.get("VOXA_ENGINES_DIR") or Path.home() / ".voxa" / "engines")
+    """VOXA_ENGINES_DIR, else VOXA_HOME's engines/, else ~/.voxa/engines."""
+    home = os.environ.get("VOXA_HOME", "").strip()
+    return Path(os.environ.get("VOXA_ENGINES_DIR")
+                or (Path(home).expanduser() if home else Path.home() / ".voxa") / "engines")
 
 
 def engine_dir(engine_id: str) -> Path:

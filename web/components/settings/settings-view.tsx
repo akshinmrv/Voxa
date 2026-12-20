@@ -117,6 +117,13 @@ const FIELDS: { id: string; section: SectionId; label: string; hint?: string }[]
     label: "advanced.uploadLimitLabel",
     hint: "advanced.uploadLimitHint",
   },
+  { id: "minFreeGB", section: "performance", label: "advanced.minFreeLabel", hint: "advanced.minFreeHint" },
+  {
+    id: "cleanAfterDownloadHours",
+    section: "performance",
+    label: "advanced.cleanAfterLabel",
+    hint: "advanced.cleanAfterHint",
+  },
   {
     id: "ttsWorkers",
     section: "performance",

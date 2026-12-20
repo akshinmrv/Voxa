@@ -23,6 +23,7 @@ import {
   getSettings,
   jobEventsUrl,
   resultSrtUrl,
+  resultDownloadUrl,
   resultVideoUrl,
   resultVttUrl,
 } from "@/lib/api";
@@ -212,7 +213,9 @@ export function JobWorkspace({ jobId }: { jobId: string }) {
   const stepName = steps[Math.max(step, 1) - 1]?.name ?? "";
   const line = (() => {
     if (status === "queued")
-      return t("waiting", { ahead: Math.max((job.queuePosition ?? 1) - 1, 0) });
+      return job.waiting
+        ? t("waitingDisk")
+        : t("waiting", { ahead: Math.max((job.queuePosition ?? 1) - 1, 0) });
     if (status === "running")
       return `${t("stepOf", { n: Math.max(step, 1), total: 7, name: stepName })}${
         elapsed ? ` · ${t("elapsed", { time: elapsed })}` : ""
@@ -361,7 +364,7 @@ export function JobWorkspace({ jobId }: { jobId: string }) {
           <div className="flex flex-wrap gap-2">
             {hasVideo && (
               <Button asChild size="sm">
-                <a href={resultVideoUrl(jobId)} download>
+                <a href={resultDownloadUrl(jobId)} download>
                   <Download /> {t("download")}
                 </a>
               </Button>

@@ -85,6 +85,8 @@ export type VoxaOptions = {
   gpu?: { cuda: boolean; mps: boolean };
   /** Whether faster-whisper is installed: a CUDA GPU then transcribes with it. */
   fasterWhisper?: boolean;
+  /** How many dubs run at once unless Settings say otherwise, and the most they may. */
+  concurrency?: { auto: number; max: number };
 };
 
 export type JobConfig = {
@@ -183,6 +185,8 @@ export type JobSummary = {
   queuePosition?: number | null;
   /** Stopped from the console, rather than failed. */
   cancelled?: boolean;
+  /** Why a queued dub waits besides the queue: the disk is short. */
+  waiting?: string | null;
   /** What its last run measured (null until a run leaves metrics). */
   metrics?: JobMetrics | null;
 };
@@ -254,6 +258,10 @@ export type VoxaSettings = {
     maxConcurrentJobs: number | null;
     /** The largest video the console takes, in GB; null is the default (20). */
     maxUploadGB?: number | null;
+    /** Free space below which a dub waits, in GB; null is the default (5). */
+    minFreeGB?: number | null;
+    /** Hours after its video is downloaded that a dub's files go; null keeps them. */
+    cleanAfterDownloadHours?: number | null;
     /** Save each dub automatically as soon as it finishes. */
     autoDownload: boolean;
     /** Ask PyPI once a day whether a newer Voxa is out. */
@@ -278,6 +286,8 @@ export type SettingsPatch = {
     ttsWorkers?: number | null;
     maxConcurrentJobs?: number | null;
     maxUploadGB?: number | null;
+    minFreeGB?: number | null;
+    cleanAfterDownloadHours?: number | null;
     autoDownload?: boolean;
     checkUpdates?: boolean;
     device?: "auto" | "cpu" | "cuda" | "mps" | null;

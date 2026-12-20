@@ -480,9 +480,9 @@ export function PerformanceSection({ values, set, options }: SectionProps) {
           id="maxConcurrentJobs"
           type="number"
           min={1}
-          max={4}
+          max={options.concurrency?.max ?? 4}
           step={1}
-          placeholder="1"
+          placeholder={String(options.concurrency?.auto ?? 1)}
           className={NUMBER}
           value={values.maxConcurrentJobs}
           onChange={(e) => set({ maxConcurrentJobs: e.target.value })}
@@ -504,6 +504,37 @@ export function PerformanceSection({ values, set, options }: SectionProps) {
           className={NUMBER}
           value={values.maxUploadGB}
           onChange={(e) => set({ maxUploadGB: e.target.value })}
+        />
+      </Row>
+      <Row id="minFreeGB" htmlFor="minFreeGB" label={t("minFreeLabel")} hint={t("minFreeHint")}>
+        <Input
+          id="minFreeGB"
+          type="number"
+          min={1}
+          max={1000}
+          step={1}
+          placeholder="5"
+          className={NUMBER}
+          value={values.minFreeGB}
+          onChange={(e) => set({ minFreeGB: e.target.value })}
+        />
+      </Row>
+      <Row
+        id="cleanAfterDownloadHours"
+        htmlFor="cleanAfterDownloadHours"
+        label={t("cleanAfterLabel")}
+        hint={t("cleanAfterHint")}
+      >
+        <Input
+          id="cleanAfterDownloadHours"
+          type="number"
+          min={1}
+          max={8760}
+          step={1}
+          placeholder={t("cleanAfterNever")}
+          className={NUMBER}
+          value={values.cleanAfterDownloadHours}
+          onChange={(e) => set({ cleanAfterDownloadHours: e.target.value })}
         />
       </Row>
       <Row id="ttsWorkers" htmlFor="ttsWorkers" label={t("workersLabel")} hint={t("workersHint")}>

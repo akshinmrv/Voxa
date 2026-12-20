@@ -11,8 +11,8 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, ListChecks, Plus, Search } from "lucide-react";
-import { getSettings } from "@/lib/api";
+import { ChevronDown, FileArchive, ListChecks, Plus, Search } from "lucide-react";
+import { getSettings, resultsZipUrl } from "@/lib/api";
 import { useDates } from "@/lib/dates";
 import { isTyping } from "@/lib/shortcuts";
 import type { JobSummary } from "@/lib/types";
@@ -179,6 +179,8 @@ export function LibraryView() {
         (!needle || job.fileName.toLocaleLowerCase(locale).includes(needle)),
     );
   }, [jobs, status, lang, searched, locale]);
+  // The finished dubs shown, as one ZIP: the filters choose which.
+  const zippable = shown.filter((job) => job.status === "done" && job.hasVideo);
 
   const groups = useMemo(() => {
     const goingNow = shown
@@ -275,6 +277,13 @@ export function LibraryView() {
             : t("count", { total: jobs.length })}
         </span>
         <span className="flex-1" />
+        {zippable.length > 0 && (
+          <Button asChild size="sm" variant="secondary">
+            <a href={resultsZipUrl(zippable.map((job) => job.id))} download>
+              <FileArchive /> {t("zip", { count: zippable.length })}
+            </a>
+          </Button>
+        )}
         <Button asChild size="sm">
           <Link href="/app">
             <Plus /> {t("newDub")}

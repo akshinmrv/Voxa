@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`voxa cloud setup`** (audit F-10): a server ready for the console in one command. One
+  folder for everything (`VOXA_HOME`: the console's dubs, `.env` with a fixed access token,
+  the engines, the models' caches), and `voxa-serve.sh`, which starts `voxa serve` again
+  whenever it stops. It stops first if `voxa serve` couldn't run. `VOXA_HOME` works without it
+  too; unset, nothing moves.
+- The console holds a dub in the queue while the disk has less free than 5 GB or twice its
+  video (Settings → Performance), and starts it once there is room.
+- The jobs page downloads the finished dubs it shows as one ZIP, made as it downloads.
+- Settings can remove a dub's files some hours after its video was downloaded (off by
+  default). Playing a dub in the console doesn't count as downloading it.
 - **A glossary** (audit F-05): `--glossary FILE`, and Settings → Translation in the console.
   Each line is a term kept as it is, or `source => target`. Every translator keeps its terms:
   each is taken out of the line before translation and put back after, a line whose
@@ -36,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The console runs as many dubs at once as the machine can take** (audit F-08): one per 8
+  CPUs and 6 GB of GPU memory, up to 4, and one without an NVIDIA GPU, unless Settings say
+  otherwise. On the A100 pod that is 3, and three 10-minute dubs at once took 621 s there,
+  against 273 s for one alone (819 s for three, one after another). `VOXA_MAX_CONCURRENT_JOBS` raises the ceiling, up to 16.
 - **Line budgets follow how fast the voice really speaks** (audit F-06). Each dub records how
   many characters a second its engine spoke the language (`~/.voxa/speech_rates.json`), and
   later dubs budget their lines by the median of the last ten, not 15 for every voice;

@@ -3752,8 +3752,40 @@ DEFAULT_SPEECH_RATE_CPS = 15.0   # rough natural speaking rate (chars/sec) for l
 RATE_RUNS_KEPT = 10              # the dubs a speaking rate is learnt from (audit F-06)
 
 
+# ── VOXA_HOME: everything Voxa keeps, in one folder (audit F-10) ──
+# Unset, Voxa keeps what it always has where it always has: ~/.voxa (engines, the update check,
+# the speaking rates), the console's .voxa_serve and .env in the folder it starts in, the
+# models' caches where their libraries put them. Set, all of it goes under that folder (a pod's
+# network volume, say): serve/, .env, engines/, cache/.
+
+
+def voxa_home() -> Path:
+    """VOXA_HOME, else ~/.voxa: where the engines, the update check and the speaking rates
+    are kept."""
+    home = os.environ.get("VOXA_HOME", "").strip()
+    return Path(home).expanduser() if home else Path.home() / ".voxa"
+
+
+def default_env_file() -> str:
+    """The .env a run reads keys from: VOXA_HOME's, if set, else the one in this folder."""
+    home = os.environ.get("VOXA_HOME", "").strip()
+    return str(Path(home).expanduser() / ".env") if home else ".env"
+
+
+def apply_voxa_home() -> None:
+    """Under VOXA_HOME, the models' caches go to its cache/ folder too (Hugging Face, Whisper
+    and torch's), unless they were set already. Without it, nothing changes."""
+    home = os.environ.get("VOXA_HOME", "").strip()
+    if not home:
+        return
+    cache = Path(home).expanduser() / "cache"
+    for name, path in (("XDG_CACHE_HOME", cache), ("HF_HOME", cache / "huggingface"),
+                       ("TORCH_HOME", cache / "torch")):
+        os.environ.setdefault(name, str(path))
+
+
 def speech_rates_file() -> Path:
-    return Path.home() / ".voxa" / "speech_rates.json"
+    return voxa_home() / "speech_rates.json"
 
 
 def _rate_key(engine: str, lang: str) -> str:
@@ -7372,8 +7404,9 @@ Examples:
     parser.add_argument("--tts-price", type=float, default=None, metavar="USD",
                         help="USD per 1M characters for OpenAI TTS, for the speech cost estimate "
                              "(usage is always reported; the price is your plan's).")
-    parser.add_argument("--env-file", default=".env",
-                        help="Path to a .env file with API keys (default: .env)")
+    parser.add_argument("--env-file", default=default_env_file(),
+                        help="Path to a .env file with API keys (default: .env, or the one in "
+                             "VOXA_HOME)")
     parser.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True,
                         help="Resume from checkpoint (use --no-resume to force a fresh run)")
 
@@ -7750,7 +7783,7 @@ def update_check_disabled() -> bool:
 
 
 def _update_cache() -> Path:
-    return Path.home() / ".voxa" / "update.json"
+    return voxa_home() / "update.json"
 
 
 def _release_number(version: Optional[str]) -> Optional[Tuple[int, int, int]]:
@@ -8145,8 +8178,9 @@ def doctor_cli(argv: Sequence[str]) -> int:
                         help="Import the extras that break on dependency updates (XTTS, "
                              "pyannote) instead of only finding them; slower")
     parser.add_argument("--json", action="store_true", help="Print the checks as JSON")
-    parser.add_argument("--env-file", default=".env",
-                        help="Read API keys from this .env file, as a run would (default: .env)")
+    parser.add_argument("--env-file", default=default_env_file(),
+                        help="Read API keys from this .env file, as a run would (default: .env, "
+                             "or the one in VOXA_HOME)")
     args = parser.parse_args(argv)
     load_dotenv(args.env_file)
     # The icons must survive a legacy console codepage (e.g. cp1254) and a redirect.
@@ -8340,14 +8374,115 @@ def engines_cli(argv: Sequence[str]) -> int:
     return 0
 
 
+# ── `voxa cloud setup`: a GPU server in one command (audit F-10) ──
+
+def default_cloud_home() -> Path:
+    """VOXA_HOME, else /workspace/voxa where there is a /workspace (a RunPod network volume,
+    which outlives the pod), else ~/voxa."""
+    home = os.environ.get("VOXA_HOME", "").strip()
+    if home:
+        return Path(home).expanduser()
+    return Path("/workspace/voxa") if Path("/workspace").is_dir() else Path.home() / "voxa"
+
+
+def serve_script(home: Path, host: str, port: int, voxa_cmd: str) -> str:
+    """The script that keeps `voxa serve` running for `voxa cloud setup`: it starts it again
+    when it stops, and says how full the disk is each time. Pure."""
+    return (
+        "#!/bin/sh\n"
+        "# Made by `voxa cloud setup`: keeps `voxa serve` running, starting it again whenever\n"
+        "# it stops. Run it in the background:  nohup ./voxa-serve.sh >> serve.log 2>&1 &\n"
+        f"export VOXA_HOME='{home.as_posix()}'\n"
+        'cd "$VOXA_HOME" || exit 1\n'
+        "while true; do\n"
+        '  df -h "$VOXA_HOME" | awk \'NR==2 {print "disk: " $4 " free of " $2}\'\n'
+        f"  {voxa_cmd} serve --host {host} --port {port}\n"
+        '  echo "voxa serve stopped (exit $?); starting it again in 5 s"\n'
+        "  sleep 5\n"
+        "done\n")
+
+
+def cloud_cli(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="voxa cloud", description="Set Voxa up on a GPU server (a cloud pod).")
+    sub = parser.add_subparsers(dest="command", required=True)
+    setup = sub.add_parser(
+        "setup", help="one folder for everything, the keys, and `voxa serve` kept running")
+    setup.add_argument("--home", default=None,
+                       help="where Voxa keeps everything (VOXA_HOME; default: /workspace/voxa "
+                            "on a pod with a /workspace volume, else ~/voxa)")
+    setup.add_argument("--host", default="0.0.0.0",
+                       help="what `voxa serve` listens on (default: 0.0.0.0, reachable from "
+                            "outside; it then asks for an access token)")
+    setup.add_argument("--port", type=int, default=8000)
+    setup.add_argument("--env-file", default=".env",
+                       help="the .env to take API keys from, if the home has none yet")
+    args = parser.parse_args(argv)
+
+    missing = [name for name in ("fastapi", "uvicorn") if not _has_module(name)]
+    if missing:
+        print(f"❌ `voxa serve` needs {', '.join(missing)}, which this install doesn't have, "
+              f"and a script restarting it would only fail again.\n   {_install_hint('serve')}")
+        return 1
+    home = Path(args.home).expanduser() if args.home else default_cloud_home()
+    home.mkdir(parents=True, exist_ok=True)
+    print(f"📁 Everything goes in {home} (VOXA_HOME): serve/, .env, engines/, cache/")
+    env = home / ".env"
+    source = Path(args.env_file)
+    if not env.exists() and source.is_file() and source.resolve() != env.resolve():
+        shutil.copyfile(source, env)
+        print(f"🔑 Copied the keys in {source} to {env}")
+    # A token of its own, kept in .env: `voxa serve` makes a new one each start otherwise, and
+    # after the script restarted it the console would ask for a token nobody has seen.
+    lines = env.read_text(encoding="utf-8").splitlines() if env.exists() else []
+    if not any(line.strip().startswith("VOXA_TOKEN=") for line in lines):
+        import secrets
+        lines.append(f"VOXA_TOKEN={secrets.token_urlsafe(24)}")
+        env.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"🔐 The console's access token is VOXA_TOKEN in {env}; it stays the same "
+              f"when `voxa serve` starts again")
+    if env.exists():
+        if os.name == "posix":
+            os.chmod(env, 0o600)
+        names = [line.split("=", 1)[0].strip() for line in
+                 env.read_text(encoding="utf-8", errors="replace").splitlines()
+                 if "=" in line and not line.lstrip().startswith("#")]
+        print(f"🔑 {env}: {', '.join(names) or 'no keys'} (only you can read it)")
+    else:
+        print(f"🔑 No .env yet: put your API keys in {env}")
+    script = home / "voxa-serve.sh"
+    found = shutil.which("voxa")
+    command = f"'{found}'" if found else f"'{sys.executable}' -m voxa"
+    script.write_text(serve_script(home, args.host, args.port, command),
+                      encoding="utf-8", newline="\n")
+    if os.name == "posix":
+        os.chmod(script, 0o755)
+    print(f"🧵 Threads: {doctor_threads(cpu_limits())}")
+    if torch is not None and torch.cuda.is_available():
+        print(f"🎮 GPU: {torch.cuda.get_device_name(0)}")
+    else:
+        print("🎮 No CUDA GPU: Whisper and the local voices would run on the CPU")
+    usage = shutil.disk_usage(home)
+    print(f"💽 {usage.free / (1 << 30):.0f} GB free of {usage.total / (1 << 30):.0f} GB; the "
+          f"console holds a dub while less than 5 GB is free")
+    print(f"\nStart it, kept running:\n  nohup {script} >> {home / 'serve.log'} 2>&1 &\n"
+          f"and to use the same folder from `voxa` on this machine:\n"
+          f"  export VOXA_HOME={home}")
+    return 0
+
+
 def cli():
     """Synchronous console-script entry point (see pyproject [project.scripts])."""
+    apply_voxa_home()
     # `voxa doctor` checks the install and says how to fix what's missing.
     if sys.argv[1:2] == ["doctor"]:
         sys.exit(doctor_cli(sys.argv[2:]))
     # `voxa engines` installs and removes the engines that live in environments of their own.
     if sys.argv[1:2] == ["engines"]:
         sys.exit(engines_cli(sys.argv[2:]))
+    # `voxa cloud setup` makes a GPU server ready in one command.
+    if sys.argv[1:2] == ["cloud"]:
+        sys.exit(cloud_cli(sys.argv[2:]))
     # `voxa voices --lang az` lists the voices to choose from.
     if sys.argv[1:2] == ["voices"]:
         sys.exit(voices_cli(sys.argv[2:]))
