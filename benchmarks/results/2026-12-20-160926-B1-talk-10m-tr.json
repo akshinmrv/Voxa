@@ -1,0 +1,467 @@
+{
+  "scenario": "B1",
+  "about": "one dub",
+  "video": {
+    "id": "talk-10m",
+    "sha256": "8a2ad569bcb2ee726ab63dcb6df6f4a74296c3090ecc43774d7034046e3f358e",
+    "seconds": 601.72
+  },
+  "lang": "tr",
+  "tts": "chatterbox",
+  "quality_gate": true,
+  "translation": "openai",
+  "glossary": false,
+  "label": "phase4-nofilter",
+  "extra_args": [
+    "--whisper_model",
+    "turbo",
+    "--whisper-backend",
+    "auto"
+  ],
+  "exit_codes": [
+    0
+  ],
+  "started": "2026-12-20T16:09:26",
+  "summary": {
+    "dubs": 1,
+    "done": 1,
+    "wall_seconds": 876.53,
+    "wall_seconds_per_video_minute": 87.4,
+    "stages_mean_seconds": {
+      "extract_audio": 0.56,
+      "clean_audio": 2.97,
+      "transcription": 11.72,
+      "merge_sentences": 0.0,
+      "translation": 168.32,
+      "synthesis": 674.71,
+      "assembly": 13.52
+    },
+    "sec_per_line": 5.62,
+    "lines": 120.0,
+    "peak_memory_mb": 2840.4,
+    "peak_vram_mb": null,
+    "threads_per_dub": [
+      31
+    ],
+    "device": [
+      "cuda"
+    ],
+    "flagged_per_dub": 9.0,
+    "drift_ms": {
+      "median": 0.0,
+      "max": 2858
+    },
+    "gpu_sm": {
+      "avg": 31.3,
+      "p95": 68.0,
+      "samples": 174
+    },
+    "gpu_memory_mb": {
+      "peak": 5631.0,
+      "avg": 4071
+    },
+    "threads": {
+      "max": 323,
+      "avg": 289.4
+    },
+    "cpu_throttling": {
+      "nr_throttled": 161,
+      "nr_periods": 8444,
+      "throttled_pct": 1.91
+    },
+    "cost_per_video_minute": 0.0534
+  },
+  "terms": {
+    "video": "talk-10m",
+    "lang": "tr",
+    "translator": "openai",
+    "asr": {
+      "rate": 0.9505,
+      "said": 101,
+      "heard": 96,
+      "missed": [
+        "Blender",
+        "Ollama",
+        "Voxa"
+      ],
+      "terms": {
+        "Voxa": {
+          "said": 14,
+          "heard": 13
+        },
+        "Whisper": {
+          "said": 12,
+          "heard": 12
+        },
+        "FFmpeg": {
+          "said": 6,
+          "heard": 6
+        },
+        "PyTorch": {
+          "said": 4,
+          "heard": 4
+        },
+        "CUDA": {
+          "said": 2,
+          "heard": 2
+        },
+        "NVIDIA": {
+          "said": 2,
+          "heard": 2
+        },
+        "GitHub": {
+          "said": 1,
+          "heard": 1
+        },
+        "Docker": {
+          "said": 2,
+          "heard": 2
+        },
+        "Kubernetes": {
+          "said": 1,
+          "heard": 1
+        },
+        "Python": {
+          "said": 3,
+          "heard": 3
+        },
+        "Linux": {
+          "said": 2,
+          "heard": 2
+        },
+        "Ubuntu": {
+          "said": 1,
+          "heard": 1
+        },
+        "Windows": {
+          "said": 2,
+          "heard": 2
+        },
+        "macOS": {
+          "said": 1,
+          "heard": 1
+        },
+        "Chatterbox": {
+          "said": 3,
+          "heard": 3
+        },
+        "Piper": {
+          "said": 3,
+          "heard": 3
+        },
+        "Ollama": {
+          "said": 3,
+          "heard": 0
+        },
+        "Gemini": {
+          "said": 2,
+          "heard": 2
+        },
+        "OpenAI": {
+          "said": 2,
+          "heard": 2
+        },
+        "Hugging Face": {
+          "said": 2,
+          "heard": 2
+        },
+        "FastAPI": {
+          "said": 1,
+          "heard": 1
+        },
+        "JSON": {
+          "said": 2,
+          "heard": 2
+        },
+        "GPU": {
+          "said": 3,
+          "heard": 3
+        },
+        "CPU": {
+          "said": 5,
+          "heard": 5
+        },
+        "HTTP": {
+          "said": 1,
+          "heard": 1
+        },
+        "MP4": {
+          "said": 3,
+          "heard": 3
+        },
+        "YouTube": {
+          "said": 1,
+          "heard": 1
+        },
+        "Google Drive": {
+          "said": 1,
+          "heard": 1
+        },
+        "Dropbox": {
+          "said": 1,
+          "heard": 1
+        },
+        "Zoom": {
+          "said": 2,
+          "heard": 2
+        },
+        "Slack": {
+          "said": 1,
+          "heard": 1
+        },
+        "Excel": {
+          "said": 1,
+          "heard": 1
+        },
+        "Blender": {
+          "said": 1,
+          "heard": 0
+        },
+        "Audacity": {
+          "said": 1,
+          "heard": 1
+        },
+        "OBS Studio": {
+          "said": 1,
+          "heard": 1
+        },
+        "Raspberry Pi": {
+          "said": 2,
+          "heard": 2
+        },
+        "Anthropic": {
+          "said": 2,
+          "heard": 2
+        },
+        "DeepL": {
+          "said": 2,
+          "heard": 2
+        },
+        "Microsoft Edge": {
+          "said": 2,
+          "heard": 2
+        }
+      }
+    },
+    "translation": {
+      "rate": 1.0,
+      "used": 96,
+      "kept": 96,
+      "missed": [],
+      "terms": {
+        "Voxa": {
+          "used": 13,
+          "kept": 13
+        },
+        "Whisper": {
+          "used": 12,
+          "kept": 12
+        },
+        "FFmpeg": {
+          "used": 6,
+          "kept": 6
+        },
+        "PyTorch": {
+          "used": 4,
+          "kept": 4
+        },
+        "CUDA": {
+          "used": 2,
+          "kept": 2
+        },
+        "NVIDIA": {
+          "used": 2,
+          "kept": 2
+        },
+        "GitHub": {
+          "used": 1,
+          "kept": 1
+        },
+        "Docker": {
+          "used": 2,
+          "kept": 2
+        },
+        "Kubernetes": {
+          "used": 1,
+          "kept": 1
+        },
+        "Python": {
+          "used": 3,
+          "kept": 3
+        },
+        "Linux": {
+          "used": 2,
+          "kept": 2
+        },
+        "Ubuntu": {
+          "used": 1,
+          "kept": 1
+        },
+        "Windows": {
+          "used": 2,
+          "kept": 2
+        },
+        "macOS": {
+          "used": 1,
+          "kept": 1
+        },
+        "Chatterbox": {
+          "used": 3,
+          "kept": 3
+        },
+        "Piper": {
+          "used": 3,
+          "kept": 3
+        },
+        "Gemini": {
+          "used": 2,
+          "kept": 2
+        },
+        "OpenAI": {
+          "used": 2,
+          "kept": 2
+        },
+        "Hugging Face": {
+          "used": 2,
+          "kept": 2
+        },
+        "FastAPI": {
+          "used": 1,
+          "kept": 1
+        },
+        "JSON": {
+          "used": 2,
+          "kept": 2
+        },
+        "GPU": {
+          "used": 3,
+          "kept": 3
+        },
+        "CPU": {
+          "used": 5,
+          "kept": 5
+        },
+        "HTTP": {
+          "used": 1,
+          "kept": 1
+        },
+        "MP4": {
+          "used": 3,
+          "kept": 3
+        },
+        "YouTube": {
+          "used": 1,
+          "kept": 1
+        },
+        "Google Drive": {
+          "used": 1,
+          "kept": 1
+        },
+        "Dropbox": {
+          "used": 1,
+          "kept": 1
+        },
+        "Zoom": {
+          "used": 2,
+          "kept": 2
+        },
+        "Slack": {
+          "used": 1,
+          "kept": 1
+        },
+        "Excel": {
+          "used": 1,
+          "kept": 1
+        },
+        "Audacity": {
+          "used": 1,
+          "kept": 1
+        },
+        "OBS Studio": {
+          "used": 1,
+          "kept": 1
+        },
+        "Raspberry Pi": {
+          "used": 2,
+          "kept": 2
+        },
+        "Anthropic": {
+          "used": 2,
+          "kept": 2
+        },
+        "DeepL": {
+          "used": 2,
+          "kept": 2
+        },
+        "Microsoft Edge": {
+          "used": 2,
+          "kept": 2
+        }
+      }
+    },
+    "made": "2026-12-20T15:51:07"
+  },
+  "dubs": [
+    {
+      "voxa": "2.4.0",
+      "status": "done",
+      "stages": {
+        "extract_audio": {
+          "seconds": 0.56
+        },
+        "clean_audio": {
+          "seconds": 2.97
+        },
+        "transcription": {
+          "seconds": 11.72
+        },
+        "merge_sentences": {
+          "seconds": 0.0
+        },
+        "translation": {
+          "seconds": 168.32
+        },
+        "synthesis": {
+          "seconds": 674.71
+        },
+        "assembly": {
+          "seconds": 13.52
+        }
+      },
+      "total_seconds": 871.89,
+      "media_seconds": 601.73,
+      "rtf": 1.449,
+      "peak_memory_mb": 2840.4,
+      "peak_vram_mb": null,
+      "threads": 31,
+      "device": "cuda",
+      "whisper_model": "turbo",
+      "whisper_backend": "faster",
+      "translator": "openai",
+      "tts": "chatterbox",
+      "target_lang": "tr",
+      "lines": 120,
+      "sec_per_line": 5.623,
+      "drift_ms": {
+        "median": 0,
+        "max": 2858
+      },
+      "flagged": 9,
+      "checked": 120,
+      "finished": "2026-12-20T16:24:01"
+    }
+  ],
+  "machine": {
+    "os": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 256,
+    "affinity": 256,
+    "cpu_quota": 31.125,
+    "gpu": "NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB",
+    "omp_num_threads": null,
+    "voxa": "voxa 2.4.0",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "work": "/root/Voxa/benchmarks/work/20261220-160926-B1-talk-10m-tr"
+}

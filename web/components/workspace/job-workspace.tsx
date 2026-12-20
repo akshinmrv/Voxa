@@ -423,6 +423,12 @@ export function JobWorkspace({ jobId }: { jobId: string }) {
                 : ""}
               {config.sourceLang ? ` · ${config.sourceLang}` : ""}
             </dd>
+            {job.metrics?.maxDriftMs != null && !config.subtitlesOnly && (
+              <>
+                <dt className="text-muted-foreground">{t("sync")}</dt>
+                <dd>{t("maxDrift", { ms: Math.round(job.metrics.maxDriftMs) })}</dd>
+              </>
+            )}
             {took && (
               <>
                 <dt className="text-muted-foreground">⏱</dt>

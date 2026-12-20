@@ -715,6 +715,12 @@
         "placeholder": "məs. Tibbi auditoriya üçün rəsmi üslub. Terminologiyanı dəqiq saxla. Brend səsi: isti və yığcam.",
         "hint": "Yalnız OpenAI/Anthropic tərcüməsinə tətbiq olunur. Defolt davranış üçün boş burax."
       },
+      "glossary": {
+        "title": "Terminlər lüğəti",
+        "desc": "Hər dublyajın dəyişmədən saxladığı adlar və terminlər, istənilən tərcüməçi ilə: hər sətirdə biri. Termini olduğu kimi yazın, başqa cür yazılsın istəyirsinizsə `mənbə => hədəf` yazın.",
+        "placeholder": "Voxa\nHugging Face\nproof of concept => konsepsiya sübutu",
+        "hint": "Dilin artırdığı şəkilçi adlara qoşulduğu kimi qoşulur: türkcədə POC'ye, Azərbaycan dilində POC-nın. # ilə başlayan sətir qeyddir."
+      },
       "speech": {
         "title": "Nitq üslubu",
         "desc": "OpenAI nitqi ilə dublyajın səsi necə səslənməlidir. Hazır üslubları birləşdirin, öz göstərişinizi əlavə edin, ya da hər ikisini.",
@@ -877,6 +883,8 @@
       "stepOf": "Addım {n}/{total}: {name}",
       "elapsed": "{time} keçib",
       "took": "{time} çəkdi",
+      "sync": "Sinxron",
+      "maxDrift": "ən çox {ms} ms gecikmə",
       "made": "Yaradılıb: {date}",
       "tabResult": "Nəticə",
       "tabOverview": "İcmal",

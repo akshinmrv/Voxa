@@ -1,9 +1,9 @@
 """Shared test setup.
 
 Voxa asks PyPI once a day whether a newer version is out (voxa.latest_version). No test may
-do that for real or touch the developer's ~/.voxa/update.json: every test gets an empty cache
-in its own tmp dir and a PyPI that can't be reached. Tests of the update check give PyPI an
-answer themselves.
+do that for real or touch the developer's ~/.voxa/update.json or speech_rates.json: every
+test gets empty ones in its own tmp dir and a PyPI that can't be reached. Tests of the update
+check give PyPI an answer themselves.
 
 The tests that run the pipeline end to end (test_review.py, test_preview.py) share a stand-in
 speech engine (`speech`) and a Voxa without the packages they don't use (`lean_voxa`).
@@ -25,6 +25,9 @@ def _no_pypi(monkeypatch, tmp_path):
 
     monkeypatch.setattr(voxa, "_ask_pypi", unreachable)
     monkeypatch.setattr(voxa, "_update_cache", lambda: tmp_path / ".voxa" / "update.json")
+    # Nor the speaking rates dubs learn (audit F-06): a test's voice isn't the developer's.
+    monkeypatch.setattr(voxa, "speech_rates_file",
+                        lambda: tmp_path / ".voxa" / "speech_rates.json")
     monkeypatch.delenv("VOXA_NO_UPDATE_CHECK", raising=False)
 
 

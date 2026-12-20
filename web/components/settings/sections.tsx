@@ -246,6 +246,26 @@ export function TranslationSection({ values, set, options, keys }: SectionProps)
             onChange={(e) => set({ prompt: e.target.value })}
           />
         </Row>
+        <Row
+          id="glossary"
+          htmlFor="glossary"
+          label={t("glossary.title")}
+          hint={
+            <>
+              <p>{t("glossary.desc")}</p>
+              <p className="mt-1">{t("glossary.hint")}</p>
+            </>
+          }
+        >
+          <Textarea
+            id="glossary"
+            rows={6}
+            value={values.glossary}
+            placeholder={t("glossary.placeholder")}
+            onChange={(e) => set({ glossary: e.target.value })}
+            className="font-mono text-ui-mono"
+          />
+        </Row>
       </Group>
     </>
   );

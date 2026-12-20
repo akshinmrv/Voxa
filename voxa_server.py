@@ -762,6 +762,7 @@ async def _run_steps(job: Job) -> None:
         current_settings = read_settings()
         cmd += provider_model_args(cfg.translator, current_settings)
         cmd += translation_prompt_args(cfg.translator, current_settings)
+        cmd += glossary_args(current_settings, job.work_dir)
         cmd += speech_style_args(cfg.tts, current_settings)
         cmd += translation_fallback_args(current_settings)
         cmd += advanced_timing_args(current_settings)
@@ -924,7 +925,8 @@ def default_settings() -> dict:
         "defaultWhisperModel": voxa.DEFAULT_WHISPER_MODEL,
         # Per-LLM-provider default translation model (None = the engine's built-in default).
         "providers": {pid: {"model": None} for pid in voxa.LLM_PROVIDERS},
-        "translation": {"prompt": None, "fallback": None},
+        # glossary: names and terms every dub keeps (voxa --glossary), one per line.
+        "translation": {"prompt": None, "fallback": None, "glossary": None},
         "speech": {"instructions": None, "presets": []},
         "advanced": {"speechRate": None, "qualityGate": False, "ttsWorkers": None,
                      "maxConcurrentJobs": None, "autoDownload": False,
@@ -1393,6 +1395,20 @@ def speech_style_args(tts: str, settings: dict) -> List[str]:
     return ["--openai-tts-instructions", style] if style else []
 
 
+GLOSSARY_MAX_CHARS = 20000
+
+
+def glossary_args(settings: dict, work_dir: Path) -> List[str]:
+    """CLI args giving a dub the operator's glossary (audit F-05): written into the job's
+    folder, as voxa reads it from a file. Any translator keeps its terms."""
+    text = ((settings.get("translation") or {}).get("glossary") or "").strip()
+    if not voxa.parse_glossary(text):
+        return []
+    path = Path(work_dir) / "glossary.txt"
+    path.write_text(text + "\n", encoding="utf-8")
+    return ["--glossary", str(path)]
+
+
 def translation_fallback_args(settings: dict) -> List[str]:
     """CLI args carrying the operator's fallback translator (P4). The engine only uses it
     when the primary LLM translator substantially fails, so it's safe to always pass."""
@@ -1586,6 +1602,11 @@ async def put_settings(patch: SettingsPatch, _: None = Depends(require_local)) -
         if prompt is not None and len(str(prompt)) > 4000:
             raise HTTPException(status_code=422,
                                 detail="Translation style guidance is too long (max 4000 chars).")
+        glossary = tr.get("glossary")
+        if glossary is not None and len(str(glossary)) > GLOSSARY_MAX_CHARS:
+            raise HTTPException(status_code=422,
+                                detail=f"The glossary is too long (max {GLOSSARY_MAX_CHARS} "
+                                       f"chars).")
         fb = tr.get("fallback")
         if fb is not None and fb not in valid_translators():
             raise HTTPException(status_code=422, detail=f"Unknown fallback translator: {fb}")

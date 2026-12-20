@@ -59,15 +59,25 @@ voxa talk.mp4 --target_lang de --translation lines.de.srt
 The LLM translators get lines in blocks, so names, pronouns and tone stay consistent across a
 scene, and each line comes with a character budget so the translation fits the time the
 speaker took. That matters most when the target language is wordier than the source (English
-into Turkish or Russian, say). When a line still comes out too long once it is voiced, an LLM
-translator says it again in fewer words, keeping its meaning, and the shorter line goes into
-the subtitles too. Google translates line by line and knows nothing about time, so with it a
+into Turkish or Russian, say). The budget is set by how fast the voice spoke the language in
+your last dubs (kept in `~/.voxa/speech_rates.json`), or 15 characters a second before the
+first; `--speech-rate` sets it yourself. A line still too long for its time at that rate is
+said in fewer words, keeping its meaning, before it is voiced, and so is a line that turns out
+too long once voiced; the shorter line goes into the subtitles too. Google translates line by line and knows nothing about time, so with it a
 long line is played up to 1.25 times faster, and past that it runs into the time of the lines
 after it; the log says which lines.
 
 `--fallback-translator google` takes over the lines an LLM translator leaves untranslated,
 after an outage or with a bad key. `--translation-prompt` adds your own guidance on tone,
 register or terms.
+
+`--glossary FILE` keeps names and terms as they are, with any translator. Each line of the
+file is a term (`Voxa`), or `source => target` to have it written another way; a line
+starting with `#` is a note. Each term is taken out of the line before it is translated and
+put back after it, so it can't be translated or respelled, and a line whose translation lost
+one is translated again. A suffix is joined the way the language joins it to a name: `POC'ye`
+in Turkish, `POC-nın` in Azerbaijani. The console keeps a glossary in Settings → Translation
+for every dub.
 
 ## Speech
 

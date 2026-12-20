@@ -23,6 +23,7 @@ import os
 import random
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import sysconfig
@@ -1729,9 +1730,14 @@ def _stage_own_params(stage: str, args) -> Dict:
         return params
     if stage == "translation":
         model = getattr(args, f"{args.translator}_model", None)   # None for google
-        return {"target_lang": args.target_lang, "translator": args.translator,
-                "model": model, "speech_rate": args.speech_rate,
-                "llm_batch_size": args.llm_batch_size, "parallel": args.parallel}
+        params = {"target_lang": args.target_lang, "translator": args.translator,
+                  "model": model, "speech_rate": args.speech_rate,
+                  "llm_batch_size": args.llm_batch_size, "parallel": args.parallel}
+        # Only when given, so a run without one keeps its exact previous signature.
+        terms = getattr(args, "glossary_terms", None)
+        if terms:
+            params["glossary"] = [list(t) for t in terms]
+        return params
     if stage == "synthesis":
         params = {"target_lang": args.target_lang, "tts": args.tts,
                   "no_stretch": args.no_stretch, "detect_emotion": args.detect_emotion,
@@ -2020,9 +2026,14 @@ def build_run_plan(video_name: str, args, *, work_dir: Path, output_file: Path,
     model = getattr(args, f"{translator}_model", None)
     detail = f"{translator}{f' {model}' if model else ''} → {args.target_lang}"
     if translator in LLM_PROVIDERS:
+        rate = getattr(args, "speech_rate_used", None) or args.speech_rate
+        learnt = "" if getattr(args, "speech_rate_given", True) or rate == args.speech_rate \
+            else f", learnt from {args.tts}'s dubs"
         detail += (f"  (batches of {args.llm_batch_size}, "
-                   f"~{args.speech_rate:g} chars/s length budget)")
+                   f"~{rate:g} chars/s length budget{learnt})")
     lines.append(row("translate", detail))
+    if getattr(args, "glossary_terms", None):
+        lines.append(row("", f"keeps {len(args.glossary_terms)} glossary terms as they are"))
     if getattr(args, "fallback_translator", None):
         lines.append(row("", f"falls back to {args.fallback_translator} if it fails"))
     if getattr(args, "translation_prompt", None):
@@ -3050,6 +3061,7 @@ def translate_ollama(text: str, target_lang: str, model_name: str,
     prompt = (
         f"Translate the following {source + ' ' if source else ''}text into {full_lang}. "
         f"Match the tone and style of the original. "
+        f"{MARKS_RULE + ' ' if '⟦' in text else ''}"
         f"Output ONLY the translation without quotes or explanations.\n\n"
         f"Text: {text}"
     )
@@ -3420,6 +3432,150 @@ def _clean_line(text: str) -> str:
 # register, domain, brand voice). The style guidance is layered ON TOP of the built-in prompt:
 # with no guidance the prompt is byte-identical to the original, so the default translation
 # behaviour never changes, and a custom style can never strip the format/timing requirements.
+# ── Glossary: names and terms the translation keeps (audit F-05) ──
+# Each glossary term in a line is swapped for a numbered mark before the line is translated
+# and put back after, so no translator can translate, respell or drop it unnoticed. A line
+# whose translation lost a mark is translated again; the mark carries a suffix the target
+# language puts on names (Turkish "POC'ye", Azerbaijani "Voxa-nın").
+_MARK = "⟦{}⟧"
+_MARK_RE = re.compile(r"⟦(\d+)⟧")
+# How a suffix is joined to a name: Turkish writes an apostrophe, Azerbaijani a hyphen.
+_SUFFIX_JOIN = {"tr": "'", "az": "-"}
+MARKS_RULE = ("Some words are written as marks like ⟦1⟧: each stands for a name or term that "
+              "must stay as it is. Copy every mark exactly once, unchanged, where its word "
+              "belongs in the translation, and write any case ending or suffix right after it "
+              "(⟦1⟧'ye).")
+
+
+class GlossaryTerm(NamedTuple):
+    source: str     # as it may appear in the video's lines (matched ignoring case)
+    target: str     # as the dub writes it
+
+
+def parse_glossary(text: str) -> List[GlossaryTerm]:
+    """Glossary lines: `term` (kept as written) or `source => target`; a line starting with #
+    is a comment. A term given twice keeps its first entry. Pure."""
+    terms: List[GlossaryTerm] = []
+    seen = set()
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        source, _, target = (part.strip() for part in line.partition("=>"))
+        target = target or source
+        if not source or source.casefold() in seen:
+            continue
+        seen.add(source.casefold())
+        terms.append(GlossaryTerm(source, target))
+    return terms
+
+
+def _glossary_pattern(terms: Sequence[GlossaryTerm]) -> Optional[re.Pattern]:
+    if not terms:
+        return None
+    ordered = sorted(terms, key=lambda t: len(t.source), reverse=True)   # "Hugging Face" first
+    return re.compile(r"(?<!\w)(" + "|".join(re.escape(t.source) for t in ordered) + r")(?!\w)",
+                      re.IGNORECASE)
+
+
+def protect_terms(text: str, terms: Sequence[GlossaryTerm]) -> Tuple[str, List[str]]:
+    """`text` with each glossary term in it replaced by a mark, ⟦1⟧, ⟦2⟧ ... (one per
+    occurrence), and what each mark stands for in the dub. Pure."""
+    pattern = _glossary_pattern(terms)
+    if pattern is None:
+        return text, []
+    by_source = {t.source.casefold(): t.target for t in terms}
+    targets: List[str] = []
+
+    def mark(match: re.Match) -> str:
+        targets.append(by_source[match.group(1).casefold()])
+        return _MARK.format(len(targets))
+    return pattern.sub(mark, text), targets
+
+
+def restore_terms(text: str, targets: Sequence[str], lang: str) -> Tuple[str, List[int]]:
+    """The translation with its marks turned back into the terms, and the marks it lost (by
+    number). A suffix written right after a mark is joined as the target language joins it
+    to a name: with an apostrophe in Turkish, a hyphen in Azerbaijani, as written elsewhere.
+    Pure."""
+    join = _SUFFIX_JOIN.get((lang or "").split("-")[0].lower())
+    found = set()
+
+    def term(match: re.Match) -> str:
+        k = int(match.group(1))
+        if not 1 <= k <= len(targets):
+            return ""
+        found.add(k)
+        sep, suffix = match.group(2), match.group(3)
+        if suffix and join is not None:
+            return targets[k - 1] + join + suffix
+        return targets[k - 1] + (sep or "") + (suffix or "")
+    restored = re.sub(r"⟦(\d+)⟧(['’\-]?)(\w*)", term, text)
+    return restored, [k for k in range(1, len(targets) + 1) if k not in found]
+
+
+def load_glossary(path: str) -> List[GlossaryTerm]:
+    return parse_glossary(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def _protect_segments(segments: List[Dict], terms: Sequence[GlossaryTerm]
+                      ) -> Tuple[List[Dict], Dict[Tuple, Tuple[str, List[str]]]]:
+    """The segments to translate, their glossary terms marked, and for each line that has
+    any, keyed by its (start, end), the marked text and what its marks stand for. Pure."""
+    if not terms:
+        return segments, {}
+    out, marks = [], {}
+    for seg in segments:
+        masked, targets = protect_terms(seg["text"], terms)
+        if targets:
+            marks[(seg["start"], seg["end"])] = (masked, targets)
+            seg = {**seg, "text": masked}
+        out.append(seg)
+    return out, marks
+
+
+def _translate_one(text: str, args, source_lang: Optional[str]) -> str:
+    """One line by the run's translator, as its own request."""
+    if args.translator in LLM_PROVIDERS:
+        return translate_llm(text, args.target_lang, args.translator,
+                             getattr(args, f"{args.translator}_model", None),
+                             getattr(args, f"{args.translator}_api_key", None),
+                             getattr(args, "translation_prompt", None) or "")
+    if args.translator == "google":
+        return translate_google_lines([text], args.target_lang, source_lang,
+                                      args.ollama_model)[0]
+    return translate_with_retry(text, args.target_lang, args.translator, args.ollama_model,
+                                source_lang=source_lang)
+
+
+def _restore_segments(translated: List[Dict], marks: Dict[Tuple, Tuple[str, List[str]]],
+                      args, source_lang: Optional[str], logger) -> None:
+    """Put the glossary terms back into the translated lines. A line whose translation lost
+    a mark is translated again on its own, once; if a mark is still missing, the better of
+    the two is kept and the run says which terms the dub may not say."""
+    lost: List[str] = []
+    for seg in translated:
+        if (seg["start"], seg["end"]) not in marks:
+            continue
+        masked, targets = marks[(seg["start"], seg["end"])]
+        text, missing = restore_terms(seg["text"], targets, args.target_lang)
+        if missing:
+            try:
+                again, still = restore_terms(_translate_one(masked, args, source_lang),
+                                             targets, args.target_lang)
+            except Exception as e:
+                logger.warning(f"⚠️  Couldn't translate a line again for its glossary terms "
+                               f"({e})")
+                again, still = text, missing
+            if len(still) < len(missing):
+                text, missing = again, still
+        seg["text"] = _MARK_RE.sub("", text).strip()
+        lost += [targets[k - 1] for k in missing]
+    if lost:
+        logger.warning(f"⚠️  The translation left out {len(lost)} glossary term(s), even "
+                       f"translated again: {', '.join(sorted(set(lost)))}")
+
+
 def _translation_style_clause(style: str = "") -> str:
     g = (style or "").strip()
     if not g:
@@ -3469,6 +3625,8 @@ def _llm_translate_single(text: str, target_lang: str, model: str, chat_fn,
     text on failure so the caller's retry/fallback chain can take over."""
     full_lang = LANG_MAP.get(target_lang.lower(), target_lang)
     system_prompt = _build_single_system_prompt(full_lang, style)
+    if "⟦" in text:
+        system_prompt += " " + MARKS_RULE
     try:
         result = chat_fn(system_prompt, text, model, False, api_key)
     except Exception as e:
@@ -3527,6 +3685,8 @@ def _llm_translate_chunk(chunk: List[str], full_lang: str, target_lang: str, mod
             "shorter, more natural phrasing — but NEVER drop information or meaning. Still "
             "produce exactly one translation per input line, in order."
         )
+    if any("⟦" in t for t in chunk):
+        budget_note += " " + MARKS_RULE
     system_prompt = _build_batch_system_prompt(full_lang, len(chunk), budget_note, style)
     if chunk_max_chars:
         lines = [{"text": t, "max_chars": c} for t, c in zip(chunk, chunk_max_chars)]
@@ -3589,6 +3749,107 @@ def _llm_translate_batch(texts: List[str], target_lang: str, model: str, chat_fn
 
 
 DEFAULT_SPEECH_RATE_CPS = 15.0   # rough natural speaking rate (chars/sec) for length budgets
+RATE_RUNS_KEPT = 10              # the dubs a speaking rate is learnt from (audit F-06)
+
+
+def speech_rates_file() -> Path:
+    return Path.home() / ".voxa" / "speech_rates.json"
+
+
+def _rate_key(engine: str, lang: str) -> str:
+    return f"{engine}:{(lang or '').split('-')[0].lower()}"
+
+
+def learnt_speech_rate(engine: str, lang: str, path: Optional[Path] = None) -> Optional[float]:
+    """How fast `engine` has spoken `lang`, in characters a second: the median of its last
+    RATE_RUNS_KEPT dubs (each the median of its lines), or None before its first. Engines
+    differ: on an A100, VoxCPM2 spoke Turkish at 16.4 to 17.2 characters a second and
+    Chatterbox at 14.4, against the 15 every line was budgeted by."""
+    try:
+        data = json.loads((path or speech_rates_file()).read_text(encoding="utf-8"))
+        runs = [float(r) for r in data.get(_rate_key(engine, lang), []) if float(r) > 0]
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    return round(statistics.median(runs), 2) if runs else None
+
+
+def record_speech_rate(engine: str, lang: str, rate: float,
+                       path: Optional[Path] = None) -> None:
+    """Keep this dub's speaking rate for the next dubs' length budgets. Never raises."""
+    path = path or speech_rates_file()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}                       # none yet, or unreadable: start again
+    if not isinstance(data, dict):
+        data = {}
+    try:
+        key = _rate_key(engine, lang)
+        data[key] = ([r for r in data.get(key, []) if isinstance(r, (int, float))]
+                     + [round(float(rate), 2)])[-RATE_RUNS_KEPT:]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
+        tmp.replace(path)
+    except (OSError, ValueError, TypeError):
+        pass
+
+
+def shorten_before_voicing(segments: List[Dict], args, logger) -> int:
+    """Say in fewer words, before they are voiced, the translated lines too long for their
+    time at the run's speaking rate (lines_to_shorten), with its LLM translator; how many
+    were. Without one, or for subtitles only, nothing changes, and placement still shortens
+    a line that turns out too long once voiced."""
+    shorten = _line_shortener(args)
+    if shorten is None or getattr(args, "subtitles_only", False):
+        return 0
+    rate = getattr(args, "speech_rate_used", None) or args.speech_rate
+    todo = lines_to_shorten(segments, rate)
+    if not todo:
+        return 0
+
+    def one(item):
+        k, max_chars = item
+        try:
+            return k, shorten(segments[k]["text"], max_chars)
+        except Exception as e:
+            logger.warning(f"⚠️  line {k + 1}: couldn't get a shorter wording ({e})")
+            return k, None
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        answers = list(pool.map(one, todo))
+    done = 0
+    for k, shorter in answers:
+        if shorter and len(shorter) < len(segments[k]["text"]):
+            segments[k]["text"] = shorter
+            done += 1
+    logger.info(f"📝 {done} of {len(todo)} line(s) too long for their time at {rate:g} "
+                f"characters a second said in fewer words before voicing")
+    return done
+
+
+def lines_to_shorten(segments: List[Dict], rate: float) -> List[Tuple[int, int]]:
+    """The translated lines that would run past their time when spoken at `rate` characters a
+    second, by the measure the placement pass uses (_worth_shortening), with the characters
+    each may have: (index, max_chars). Saying them shorter before they are voiced saves voicing
+    them twice. Pure."""
+    out = []
+    for k, seg in enumerate(segments):
+        text = (seg.get("text") or "").strip()
+        if not text or rate <= 0:
+            continue
+        start_ms, end_ms = seg["start"] * 1000.0, seg["end"] * 1000.0
+        nxt = segments[k + 1]["start"] * 1000.0 if k + 1 < len(segments) else None
+        room = _dub_target_ms(end_ms - start_ms, start_ms, nxt)
+        spoken = len(text) * 1000.0 / rate
+        needed = spoken / room if room > 0 else math.inf
+        if needed > SHORTEN_ABOVE and (not math.isfinite(needed)
+                                       or spoken / NATURAL_SPEEDUP - room
+                                       > SHORTEN_MIN_EXCESS_MS):
+            max_chars = int(room * NATURAL_SPEEDUP * rate / 1000.0 * 0.95)
+            if 0 < max_chars < len(text):
+                out.append((k, max_chars))
+    return out
 
 
 def _duration_to_max_chars(seconds: float, cps: float = DEFAULT_SPEECH_RATE_CPS) -> int:
@@ -3628,6 +3889,7 @@ def _shorten_for_time(text: str, max_chars: int, target_lang: str, provider: str
         f"can't be that short and mean the same, make it as short as it can be and still mean "
         f"the same."
         f"{_with_clause(_translation_style_clause(style))} "
+        f"{MARKS_RULE + ' ' if '⟦' in text else ''}"
         f"Output only the rewritten line."
     )
     if provider == "ollama":
@@ -3642,7 +3904,28 @@ def _shorten_for_time(text: str, max_chars: int, target_lang: str, provider: str
 
 def _line_shortener(args) -> Optional[Callable[[str, int], Optional[str]]]:
     """How this run says a line in fewer words when it is too long for its time: with its LLM
-    translator, if it has one (_TimingRun.shorten)."""
+    translator, if it has one (_TimingRun.shorten). With a glossary, its terms are held out
+    of the rewording as they are out of the translation, and a rewording that drops one is
+    not used."""
+    shorten = _plain_shortener(args)
+    terms = getattr(args, "glossary_terms", None)
+    if shorten is None or not terms:
+        return shorten
+    by_target = [GlossaryTerm(t.target, t.target) for t in terms]
+
+    def keeping_terms(text: str, max_chars: int) -> Optional[str]:
+        masked, targets = protect_terms(text, by_target)
+        if not targets:
+            return shorten(text, max_chars)
+        shorter = shorten(masked, max_chars)
+        if not shorter:
+            return None
+        restored, missing = restore_terms(shorter, targets, args.target_lang)
+        return None if missing or len(restored) >= len(text) else restored
+    return keeping_terms
+
+
+def _plain_shortener(args) -> Optional[Callable[[str, int], Optional[str]]]:
     provider = getattr(args, "translator", None)
     style = getattr(args, "translation_prompt", None) or ""
     if provider == "ollama":
@@ -4425,6 +4708,7 @@ class _TimingRun:
         self.shorten = shorten
         self.whisper_model = whisper_model
         self.shortened: Dict[int, str] = {}
+        self.rates: List[float] = []      # characters a second of each line placed
 
 
 _TIMING = _TimingRun()
@@ -4601,6 +4885,8 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
                     shutil.move(str(kept), str(final_file))
                     break
 
+            if clip_ms > 400:
+                _TIMING.rates.append(len(text) * 1000.0 / clip_ms)
             if quality_gate:
                 scores.append(gate_score if gate_score is not None
                               else score_speech(str(final_file), text, asr_model=asr_model,
@@ -5202,6 +5488,31 @@ def filter_nonspeech_segments(segments: List[Dict], threshold: float = 0.6) -> L
     if dropped:
         _LOG.info(f"🔇 Dropped {dropped} non-speech segment(s) "
                      f"(no_speech_prob > {threshold}) — likely music/intro phantom text")
+    return kept
+
+
+MAX_HEARD_LETTERS_PER_S = 40.0   # people say up to about 20; Whisper's phantoms, hundreds
+
+
+def drop_unspeakable_segments(segments: List[Dict],
+                              limit: float = MAX_HEARD_LETTERS_PER_S) -> List[Dict]:
+    """Drop segments with more letters than anyone could say in their time: words Whisper
+    made up, not heard. faster-whisper's turbo gave the 10-minute test video four in its last
+    1.4 s, 0.02 to 0.08 s long with 9 to 33 letters each ("Theenders nowpack."); the dub then
+    had seconds to say in milliseconds, and every line after them started late. A segment of
+    three letters or fewer is kept, as a real "Yes." can come with no time of its own."""
+    kept, dropped = [], []
+    for seg in segments:
+        letters = sum(ch.isalpha() for ch in seg.get("text", ""))
+        seconds = max(0.0, float(seg["end"]) - float(seg["start"]))
+        if letters > 3 and (seconds <= 0 or letters / seconds > limit):
+            dropped.append(seg)
+        else:
+            kept.append(seg)
+    if dropped:
+        shown = "; ".join(f'"{d["text"].strip()[:30]}"' for d in dropped[:3])
+        _LOG.info(f"🔇 Dropped {len(dropped)} segment(s) with more words than their time could "
+                  f"hold, which Whisper made up: {shown}")
     return kept
 
 
@@ -6356,6 +6667,7 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
     # are authoritative, so they are never filtered.
     if not using_subtitles:
         segments = filter_nonspeech_segments(segments, args.no_speech_threshold)
+        segments = drop_unspeakable_segments(segments)
 
     # Step 4: Merge into sentences
     merged_segments = []
@@ -6422,16 +6734,22 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
                        or state.state.get("source_language") or None)
         logger.info(f"[5/7] ({_elapsed()}) Translating to {args.target_lang} "
                     f"with {args.translator}...")
+        glossary = getattr(args, "glossary_terms", None) or []
+        to_translate, marks = _protect_segments(merged_segments, glossary)
+        if marks:
+            logger.info(f"📖 Glossary: {sum(len(t) for _, t in marks.values())} uses of its "
+                        f"{len(glossary)} terms are kept as they are")
         if args.translator in LLM_PROVIDERS:
             llm_model = getattr(args, f"{args.translator}_model")
             llm_api_key = getattr(args, f"{args.translator}_api_key")
             logger.info(f"🤖 Context-aware {args.translator} batch translation "
                         f"(model: {llm_model}, batch: {args.llm_batch_size})")
-            indexed = [seg for seg in merged_segments if seg['text'].strip()]
+            indexed = [seg for seg in to_translate if seg['text'].strip()]
             texts = [seg['text'].strip() for seg in indexed]
             # SY3: length-budget each line to the time placement gives it, so the dub fits at
             # a natural pace and placement seldom has to play a line faster.
-            max_chars = _line_budgets(indexed, args.speech_rate)
+            max_chars = _line_budgets(indexed, getattr(args, "speech_rate_used", None)
+                                      or args.speech_rate)
             translated_texts = translate_llm_batch(
                 texts, args.target_lang, args.translator, model=llm_model,
                 api_key=llm_api_key, batch_size=args.llm_batch_size, max_chars=max_chars,
@@ -6445,7 +6763,7 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
             ]
             log_llm_usage_summary(args.translator, llm_model)
         elif args.translator == "google":
-            indexed = [seg for seg in merged_segments if seg['text'].strip()]
+            indexed = [seg for seg in to_translate if seg['text'].strip()]
             texts = [seg['text'].strip() for seg in indexed]
             logger.info(f"🌐 Google, from {google_source(source_lang)}: {len(texts)} lines in "
                         f"{len(google_blocks(texts))} request(s)")
@@ -6456,15 +6774,15 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
                  **({'speaker': seg['speaker']} if 'speaker' in seg else {})}
                 for seg, tt in zip(indexed, translated_texts)
             ]
-        elif args.parallel and len(merged_segments) > 10:
+        elif args.parallel and len(to_translate) > 10:
             logger.info("🚀 Using parallel translation")
             translated_segments = parallel_translate(
-                merged_segments, args.target_lang, args.translator,
+                to_translate, args.target_lang, args.translator,
                 args.ollama_model, max_workers=args.workers, source_lang=source_lang
             )
         else:
             translated_segments = []
-            for seg in tqdm(merged_segments, desc="Translating", unit="segment"):
+            for seg in tqdm(to_translate, desc="Translating", unit="segment"):
                 text = seg['text'].strip()
                 if not text:
                     continue
@@ -6474,6 +6792,8 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
                 translated_segments.append(
                     {'text': translated, 'start': seg['start'], 'end': seg['end'],
                      **({'speaker': seg['speaker']} if 'speaker' in seg else {})})
+        if marks:
+            _restore_segments(translated_segments, marks, args, source_lang, logger)
         if args.translator not in LLM_PROVIDERS:
             # Google and Ollama give the source back when they fail. The fallback translator
             # takes those lines, as it does an LLM translator's; it used to back up only those,
@@ -6500,6 +6820,7 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
             more = " …" if len(untranslated) > 3 else ""
             logger.warning(f"⚠️  {len(untranslated)}/{checked} lines were left as they were "
                            f"(usually names or numbers): {shown}{more}")
+        shorten_before_voicing(translated_segments, args, logger)
         with open(translated_json, 'w', encoding='utf-8') as f:
             json.dump(translated_segments, f, ensure_ascii=False, indent=2)
         state.mark_completed('translation', translation_sig)
@@ -6595,6 +6916,7 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
         _TIMING.shorten = _line_shortener(args)
         _TIMING.whisper_model = args.whisper_model
         _TIMING.shortened = {}
+        _TIMING.rates = []
         try:
             concat_list, temp_files = await spec["synthesize"](
                 subs, args, work_dir, video_path, gate_asr, logger)
@@ -6618,6 +6940,11 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
         if not concat_list:
             logger.error("No audio generated!")
             return 1
+        if _TIMING.rates:
+            rate = statistics.median(_TIMING.rates)
+            record_speech_rate(args.tts, args.target_lang, rate)
+            logger.info(f"🗣️  {args.tts} spoke {args.target_lang} at {rate:.1f} characters a "
+                        f"second; later dubs budget their lines by how fast it speaks")
 
         with open(concat_list_file, 'w') as f:
             f.write('\n'.join(concat_list))
@@ -6866,11 +7193,17 @@ Examples:
     parser.add_argument("--llm_batch_size", type=int, default=DEFAULT_LLM_BATCH_SIZE,
                         help=f"Subtitle lines translated together per LLM call for context "
                              f"(default: {DEFAULT_LLM_BATCH_SIZE})")
-    parser.add_argument("--speech-rate", type=float, default=DEFAULT_SPEECH_RATE_CPS,
+    parser.add_argument("--speech-rate", type=float, default=None,
                         help=f"Assumed speaking rate (chars/second) used to length-budget "
-                             f"LLM translations for dub timing "
-                             f"(default: {DEFAULT_SPEECH_RATE_CPS}). "
+                             f"LLM translations for dub timing (default: how fast the voice "
+                             f"spoke the language in your last dubs, else "
+                             f"{DEFAULT_SPEECH_RATE_CPS}). "
                              f"Higher = longer translations (faster delivery).")
+    parser.add_argument("--glossary", default=None, metavar="FILE",
+                        help="Names and terms the translation keeps: one per line, as `term` "
+                             "(kept as written) or `source => target`; # starts a comment. "
+                             "Each is held out of the translation and put back after it, "
+                             "with the target language's suffix (POC'ye in Turkish)")
     parser.add_argument("--translation-prompt", default=None,
                         help="Extra translation style/persona guidance layered on top of the "
                              "built-in LLM prompt (tone, register, domain, brand voice). The "
@@ -7057,6 +7390,14 @@ Examples:
               "e.g. --target_lang az: a later release will ask for it.", file=sys.stderr)
         args.target_lang = "ru"
     args.gate_model = gate_model_for(args.target_lang, args.gate_model)
+    # The speaking rate the lines are budgeted by: as given, else as the voice has spoken the
+    # language in earlier dubs (audit F-06). The stage signature keeps the given or default
+    # rate, so a rate learnt anew doesn't translate a finished video again.
+    args.speech_rate_given = args.speech_rate is not None
+    if not args.speech_rate_given:
+        args.speech_rate = DEFAULT_SPEECH_RATE_CPS
+    args.speech_rate_used = (args.speech_rate if args.speech_rate_given else
+                             learnt_speech_rate(args.tts, args.target_lang) or args.speech_rate)
     if args.threads is not None and args.threads < 1:
         print("❌ --threads must be 1 or more.", file=sys.stderr)
         return 1
@@ -7149,6 +7490,15 @@ Examples:
     if args.preview is not None and not PREVIEW_RANGE[0] <= args.preview <= PREVIEW_RANGE[1]:
         print(f"❌ --preview takes {PREVIEW_RANGE[0]} to {PREVIEW_RANGE[1]} seconds.")
         return 1
+    if args.glossary:
+        try:
+            args.glossary_terms = load_glossary(args.glossary)
+        except OSError:
+            print(f"❌ Glossary file not found: {args.glossary}")
+            return 1
+        except UnicodeDecodeError:
+            print(f"❌ The glossary {args.glossary} isn't UTF-8 text")
+            return 1
     if args.translation and not args.dry_run:
         if len(args.videos) > 1:
             print("❌ --translation holds the lines of one video; give it one video at a time.")

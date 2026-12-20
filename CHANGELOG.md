@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A glossary** (audit F-05): `--glossary FILE`, and Settings → Translation in the console.
+  Each line is a term kept as it is, or `source => target`. Every translator keeps its terms:
+  each is taken out of the line before translation and put back after, a line whose
+  translation lost one is translated again, and a suffix is joined as the language joins it
+  to a name (`POC'ye` in Turkish, `POC-nın` in Azerbaijani). A line said shorter keeps them
+  too. With a translation prompt asking for everything in Turkish, `gpt-5.5` kept 5 of 44 and
+  6 of 96 uses of the 50 glossary terms on the test videos, and with the glossary 44 and 96
+  (`benchmarks/results/2026-12-20-terms-*.json`).
+- The console's job page shows how late the dub's latest line started (`maxDriftMs`).
 - **`benchmarks/`, a performance benchmark** (docs/AUDIT-2026-12-08.md, section 7). Three
   English test videos of about 3, 10 and 30 minutes, made from a script written for it.
   `run.py` runs one dub, three at once using every core, and three at once with the thread
@@ -27,6 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Line budgets follow how fast the voice really speaks** (audit F-06). Each dub records how
+  many characters a second its engine spoke the language (`~/.voxa/speech_rates.json`), and
+  later dubs budget their lines by the median of the last ten, not 15 for every voice;
+  `--speech-rate` still sets it. With an LLM translator, a line too long for its time at that
+  rate is said in fewer words before it is voiced, not only after. On an A100, VoxCPM2 spoke
+  Turkish at 16.4 to 17.2 characters a second and Chatterbox at 14.3 to 14.5. Over the
+  3- and 10-minute videos with both engines, the latest a line started fell from 0, 4221,
+  411 and 567 ms to 12, 0, 186 and 412 ms (`benchmarks/results/2026-12-20-1[67]*.json`).
 - **The thread budget counts the CPUs a run can really use** (audit F-01). In a container
   `os.cpu_count()` is the host's cores: on a pod with a 31-CPU quota it said 256, so three
   dubs at once took 85 threads each. Voxa now takes the fewest of the cores it sees, its CPU
@@ -67,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   quality gate's listening check and the check that cuts what an engine says after a line
   failed without a word: with faster-whisper installed, neither had been running. Voxa now
   decodes the audio with FFmpeg and gives faster-whisper the samples.
+- Words Whisper made up are dropped before they are translated: a segment with more letters
+  than its time could hold (over 40 a second). faster-whisper's turbo heard three to eight of
+  them in the last second and a half of the 10-minute test video, 0.02 to 0.08 s long with up
+  to 33 letters each, and every line after them started late: by 4.2 s with VoxCPM2.
 - The OpenAI translator's default model is `gpt-5.5`. OpenAI retired `gpt-5`, which answered
   404, so `--translator openai` without `--openai_model` left every line untranslated.
 

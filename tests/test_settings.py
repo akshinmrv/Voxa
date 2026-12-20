@@ -32,7 +32,7 @@ def test_defaults_when_no_file(store):
     assert s["version"] == srv.SETTINGS_VERSION
     assert s["defaultTranslator"] == "google"
     assert s["defaultTts"] == "edge"
-    assert s["translation"] == {"prompt": None, "fallback": None}
+    assert s["translation"] == {"prompt": None, "fallback": None, "glossary": None}
 
 
 def test_write_then_read_roundtrip(store):

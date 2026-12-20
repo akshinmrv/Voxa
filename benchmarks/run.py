@@ -428,6 +428,18 @@ def cmd_verify(args) -> int:
     return 0
 
 
+def glossary_args(args) -> List[str]:
+    """With --glossary, voxa's --glossary and a file of glossary.json's terms, kept as they
+    are (audit F-05)."""
+    if not getattr(args, "glossary", False):
+        return []
+    path = HERE / "work" / "glossary.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    terms = json.loads((HERE / "glossary.json").read_text(encoding="utf-8"))["terms"]
+    path.write_text("\n".join(terms) + "\n", encoding="utf-8")
+    return ["--glossary", str(path)]
+
+
 def cmd_prepare(args) -> int:
     entry = load_manifest()[args.video]
     video = check_video(entry)
@@ -437,7 +449,7 @@ def cmd_prepare(args) -> int:
         fresh_copy(video, job)      # else voxa resumes: a second try skips transcription
     cmd = [*voxa_command(), str(copy), "--target_lang", args.lang,
            "--translator", args.translator, "--review", "--output-dir", str(job),
-           *args.voxa_args]
+           *glossary_args(args), *args.voxa_args]
     print("$", " ".join(cmd))
     with open(job / "voxa.out", "w", encoding="utf-8") as log:
         status = subprocess.run(cmd, cwd=job, stdout=log, stderr=subprocess.STDOUT).returncode
@@ -462,7 +474,10 @@ def cmd_prepare(args) -> int:
     }
     terms_file(args.video, args.lang).write_text(json.dumps(terms, indent=2, ensure_ascii=False),
                                                  encoding="utf-8")
-    out = HERE / "results" / f"{datetime.now():%Y-%m-%d}-terms-{args.video}-{args.lang}.json"
+    terms["glossary"] = bool(args.glossary)
+    kind = f"{args.translator}{'-glossary' if args.glossary else ''}"
+    out = (HERE / "results"
+           / f"{datetime.now():%Y-%m-%d}-terms-{kind}-{args.video}-{args.lang}.json")
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps({**terms, "machine": machine()}, indent=2, ensure_ascii=False),
                    encoding="utf-8")
@@ -521,7 +536,9 @@ def cmd_run(args) -> int:
     entry = load_manifest()[args.video]
     video = check_video(entry)
     given = translation_file(args.video, args.lang)
-    if not given.exists() and not args.translator:
+    # --translator translates in every dub, even where prepare left a translation.
+    use_given = given.exists() and not args.translator
+    if not use_given and not args.translator:
         sys.exit(f"no {given.name}: run `prepare` first, or pass --translator to translate "
                  f"in every dub")
     cpus = os.cpu_count() or 1
@@ -537,10 +554,11 @@ def cmd_run(args) -> int:
         copy = fresh_copy(video, job)
         cmd = [*voxa_command(), str(copy), "--target_lang", args.lang, "--tts", args.tts,
                "--output-dir", str(job)]
-        cmd += (["--translation", str(given)] if given.exists()
+        cmd += (["--translation", str(given)] if use_given
                 else ["--translator", args.translator])
         if args.gate:
             cmd.append("--quality-gate")
+        cmd += glossary_args(args)
         env = dict(os.environ, VOXA_NO_UPDATE_CHECK="1")
         if scenario["share"]:
             env["VOXA_PARALLEL_JOBS"] = str(scenario["jobs"])
@@ -604,7 +622,8 @@ def cmd_run(args) -> int:
         "scenario": args.scenario, "about": scenario["about"],
         "video": {"id": args.video, "sha256": entry["sha256"], "seconds": entry["seconds"]},
         "lang": args.lang, "tts": args.tts, "quality_gate": args.gate,
-        "translation": "given (prepare)" if given.exists() else args.translator,
+        "translation": "given (prepare)" if use_given else args.translator,
+        "glossary": bool(args.glossary),
         "label": args.label if args.label is not None else git_commit(),
         "extra_args": args.voxa_args, "exit_codes": codes,
         "started": stamp.isoformat(timespec="seconds"),
@@ -783,6 +802,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                           "the report gives each label its own columns")
     sub.add_parser("report", help="write REPORT.md from results/")
     for p in (prep, run):
+        p.add_argument("--glossary", action="store_true",
+                       help="keep glossary.json's terms as they are (voxa --glossary)")
         p.add_argument("voxa_args", nargs="*", help="more voxa arguments, after --")
     args = ap.parse_args(argv)
     return {"verify": cmd_verify, "prepare": cmd_prepare, "run": cmd_run,

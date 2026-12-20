@@ -715,6 +715,12 @@
         "placeholder": "e.g. Formal register for a medical audience. Keep terminology precise. Brand voice: warm and concise.",
         "hint": "Applies to OpenAI/Anthropic translation only. Leave empty for the default behaviour."
       },
+      "glossary": {
+        "title": "Glossary",
+        "desc": "Names and terms every dub keeps as they are, with any translator: one per line. Write a term as it should stay, or `source => target` to have it written another way.",
+        "placeholder": "Voxa\nHugging Face\nproof of concept => POC",
+        "hint": "A suffix the language adds is joined the way it joins names: POC'ye in Turkish, POC-nın in Azerbaijani. A line starting with # is a note."
+      },
       "speech": {
         "title": "Speech style",
         "desc": "How the dubbed voice should sound with OpenAI TTS. Combine presets, add your own direction, or both.",
@@ -877,6 +883,8 @@
       "stepOf": "Step {n} of {total}: {name}",
       "elapsed": "{time} so far",
       "took": "Took {time}",
+      "sync": "Sync",
+      "maxDrift": "at most {ms} ms late",
       "made": "Made {date}",
       "tabResult": "Result",
       "tabOverview": "Overview",

@@ -261,3 +261,16 @@ def test_run_metrics_without_synthesis_leaves_them_empty():
     assert got["sec_per_line"] is None                        # taken from an earlier run
     assert got["drift_ms"] == {"median": None, "max": None}
     assert got["flagged"] is None
+
+
+def test_glossary_runs_give_voxa_the_glossarys_terms(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import voxa
+    monkeypatch.setattr(run, "HERE", tmp_path)
+    (tmp_path / "glossary.json").write_text('{"terms": ["Voxa", "Hugging Face"]}',
+                                            encoding="utf-8")
+    assert run.glossary_args(SimpleNamespace(glossary=False)) == []
+    flag, path = run.glossary_args(SimpleNamespace(glossary=True))
+    assert flag == "--glossary"
+    assert [t.source for t in voxa.load_glossary(path)] == ["Voxa", "Hugging Face"]

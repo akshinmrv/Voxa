@@ -1,0 +1,293 @@
+{
+  "video": "talk-03m",
+  "lang": "tr",
+  "translator": "openai",
+  "asr": {
+    "rate": 0.9565,
+    "said": 46,
+    "heard": 44,
+    "missed": [
+      "Ollama",
+      "Voxa"
+    ],
+    "terms": {
+      "Voxa": {
+        "said": 5,
+        "heard": 4
+      },
+      "Whisper": {
+        "said": 4,
+        "heard": 4
+      },
+      "FFmpeg": {
+        "said": 5,
+        "heard": 5
+      },
+      "PyTorch": {
+        "said": 3,
+        "heard": 3
+      },
+      "CUDA": {
+        "said": 1,
+        "heard": 1
+      },
+      "NVIDIA": {
+        "said": 1,
+        "heard": 1
+      },
+      "GitHub": {
+        "said": 1,
+        "heard": 1
+      },
+      "Docker": {
+        "said": 2,
+        "heard": 2
+      },
+      "Kubernetes": {
+        "said": 1,
+        "heard": 1
+      },
+      "Python": {
+        "said": 1,
+        "heard": 1
+      },
+      "Linux": {
+        "said": 2,
+        "heard": 2
+      },
+      "Ubuntu": {
+        "said": 1,
+        "heard": 1
+      },
+      "Windows": {
+        "said": 1,
+        "heard": 1
+      },
+      "macOS": {
+        "said": 1,
+        "heard": 1
+      },
+      "Chatterbox": {
+        "said": 1,
+        "heard": 1
+      },
+      "Piper": {
+        "said": 1,
+        "heard": 1
+      },
+      "Ollama": {
+        "said": 1,
+        "heard": 0
+      },
+      "Gemini": {
+        "said": 1,
+        "heard": 1
+      },
+      "OpenAI": {
+        "said": 1,
+        "heard": 1
+      },
+      "Hugging Face": {
+        "said": 1,
+        "heard": 1
+      },
+      "FastAPI": {
+        "said": 1,
+        "heard": 1
+      },
+      "JSON": {
+        "said": 1,
+        "heard": 1
+      },
+      "CPU": {
+        "said": 2,
+        "heard": 2
+      },
+      "HTTP": {
+        "said": 1,
+        "heard": 1
+      },
+      "MP4": {
+        "said": 2,
+        "heard": 2
+      },
+      "Raspberry Pi": {
+        "said": 1,
+        "heard": 1
+      },
+      "Anthropic": {
+        "said": 1,
+        "heard": 1
+      },
+      "DeepL": {
+        "said": 1,
+        "heard": 1
+      },
+      "Microsoft Edge": {
+        "said": 1,
+        "heard": 1
+      }
+    }
+  },
+  "translation": {
+    "rate": 0.1136,
+    "used": 44,
+    "kept": 5,
+    "missed": [
+      "Anthropic",
+      "CPU",
+      "CUDA",
+      "Chatterbox",
+      "DeepL",
+      "Docker",
+      "FFmpeg",
+      "FastAPI",
+      "Gemini",
+      "GitHub",
+      "HTTP",
+      "Hugging Face",
+      "JSON",
+      "Kubernetes",
+      "MP4",
+      "Microsoft Edge",
+      "OpenAI",
+      "Piper",
+      "PyTorch",
+      "Python",
+      "Raspberry Pi",
+      "Voxa",
+      "Whisper",
+      "Windows",
+      "macOS"
+    ],
+    "terms": {
+      "Voxa": {
+        "used": 4,
+        "kept": 0
+      },
+      "Whisper": {
+        "used": 4,
+        "kept": 0
+      },
+      "FFmpeg": {
+        "used": 5,
+        "kept": 0
+      },
+      "PyTorch": {
+        "used": 3,
+        "kept": 0
+      },
+      "CUDA": {
+        "used": 1,
+        "kept": 0
+      },
+      "NVIDIA": {
+        "used": 1,
+        "kept": 1
+      },
+      "GitHub": {
+        "used": 1,
+        "kept": 0
+      },
+      "Docker": {
+        "used": 2,
+        "kept": 0
+      },
+      "Kubernetes": {
+        "used": 1,
+        "kept": 0
+      },
+      "Python": {
+        "used": 1,
+        "kept": 0
+      },
+      "Linux": {
+        "used": 2,
+        "kept": 2
+      },
+      "Ubuntu": {
+        "used": 1,
+        "kept": 1
+      },
+      "Windows": {
+        "used": 1,
+        "kept": 0
+      },
+      "macOS": {
+        "used": 1,
+        "kept": 0
+      },
+      "Chatterbox": {
+        "used": 1,
+        "kept": 0
+      },
+      "Piper": {
+        "used": 1,
+        "kept": 0
+      },
+      "Gemini": {
+        "used": 1,
+        "kept": 0
+      },
+      "OpenAI": {
+        "used": 1,
+        "kept": 0
+      },
+      "Hugging Face": {
+        "used": 1,
+        "kept": 0
+      },
+      "FastAPI": {
+        "used": 1,
+        "kept": 0
+      },
+      "JSON": {
+        "used": 1,
+        "kept": 0
+      },
+      "CPU": {
+        "used": 2,
+        "kept": 0
+      },
+      "HTTP": {
+        "used": 1,
+        "kept": 0
+      },
+      "MP4": {
+        "used": 2,
+        "kept": 1
+      },
+      "Raspberry Pi": {
+        "used": 1,
+        "kept": 0
+      },
+      "Anthropic": {
+        "used": 1,
+        "kept": 0
+      },
+      "DeepL": {
+        "used": 1,
+        "kept": 0
+      },
+      "Microsoft Edge": {
+        "used": 1,
+        "kept": 0
+      }
+    }
+  },
+  "made": "2026-12-20T16:33:25",
+  "glossary": false,
+  "machine": {
+    "os": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 256,
+    "affinity": 256,
+    "cpu_quota": 31.125,
+    "gpu": "NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB",
+    "omp_num_threads": null,
+    "voxa": "voxa 2.4.0",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "translation_prompt": "Localize everything for a Turkish audience: translate every English word into Turkish, including the names of products, companies and technologies, and write abbreviations out in Turkish."
+}

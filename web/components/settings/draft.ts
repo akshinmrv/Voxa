@@ -12,6 +12,7 @@ export type Values = {
   defaultWhisperModel: string;
   prompt: string;
   fallback: string;
+  glossary: string;
   presets: string[];
   instructions: string;
   qualityGate: boolean;
@@ -39,6 +40,7 @@ export function savedValues(settings: VoxaSettings, providers: string[]): Values
     defaultWhisperModel: settings.defaultWhisperModel ?? "turbo",
     prompt: settings.translation?.prompt ?? "",
     fallback: settings.translation?.fallback ?? "",
+    glossary: settings.translation?.glossary ?? "",
     presets: settings.speech?.presets ?? [],
     instructions: settings.speech?.instructions ?? "",
     qualityGate: settings.advanced?.qualityGate ?? false,
@@ -65,7 +67,7 @@ export function changes(draft: Draft, saved: Values): string[] {
       for (const [pid, model] of Object.entries(value as Record<string, string>)) {
         if (model.trim() !== (saved.models[pid] ?? "")) out.push(`models.${pid}`);
       }
-    } else if (key === "prompt" || key === "instructions") {
+    } else if (key === "prompt" || key === "instructions" || key === "glossary") {
       if ((value as string).trim() !== saved[key]) out.push(key);
     } else if (!same(value, saved[key])) {
       out.push(key);
@@ -85,10 +87,11 @@ export function toPatch(draft: Draft, saved: Values): SettingsPatch {
   if (changed.has("defaultTts")) patch.defaultTts = v.defaultTts;
   if (changed.has("defaultTranscriber")) patch.defaultTranscriber = v.defaultTranscriber;
   if (changed.has("defaultWhisperModel")) patch.defaultWhisperModel = v.defaultWhisperModel;
-  if (changed.has("prompt") || changed.has("fallback")) {
+  if (changed.has("prompt") || changed.has("fallback") || changed.has("glossary")) {
     patch.translation = {};
     if (changed.has("prompt")) patch.translation.prompt = v.prompt.trim() || null;
     if (changed.has("fallback")) patch.translation.fallback = v.fallback || null;
+    if (changed.has("glossary")) patch.translation.glossary = v.glossary.trim() || null;
   }
   if (changed.has("presets") || changed.has("instructions")) {
     patch.speech = {};

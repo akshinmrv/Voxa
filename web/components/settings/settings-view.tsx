@@ -88,6 +88,7 @@ const FIELDS: { id: string; section: SectionId; label: string; hint?: string }[]
     hint: "advanced.fallbackHint",
   },
   { id: "prompt", section: "translation", label: "translation.title", hint: "translation.desc" },
+  { id: "glossary", section: "translation", label: "glossary.title", hint: "glossary.desc" },
   { id: "defaultTts", section: "speech", label: "providers.tts" },
   {
     id: "qualityGate",

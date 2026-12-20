@@ -715,6 +715,12 @@
         "placeholder": "örn. Tıbbi bir kitle için resmi kayıt. Terminolojiyi kesin tut. Marka sesi: sıcak ve öz.",
         "hint": "Yalnızca OpenAI/Anthropic çevirisine uygulanır. Varsayılan davranış için boş bırak."
       },
+      "glossary": {
+        "title": "Terim sözlüğü",
+        "desc": "Her dublajın, hangi çevirmenle olursa olsun, olduğu gibi koruduğu adlar ve terimler: her satırda bir tane. Terimi kalması gerektiği gibi yazın ya da başka türlü yazılması için `kaynak => hedef` yazın.",
+        "placeholder": "Voxa\nHugging Face\nproof of concept => kavram kanıtı",
+        "hint": "Dilin eklediği ek, adlara eklendiği gibi eklenir: Türkçede POC'ye, Azerbaycancada POC-nın. # ile başlayan satır nottur."
+      },
       "speech": {
         "title": "Konuşma stili",
         "desc": "OpenAI TTS ile dublaj sesinin nasıl duyulacağı. Hazır stilleri birleştir, kendi yönlendirmeni ekle veya ikisini birden.",
@@ -877,6 +883,8 @@
       "stepOf": "Adım {n}/{total}: {name}",
       "elapsed": "{time} geçti",
       "took": "{time} sürdü",
+      "sync": "Senkron",
+      "maxDrift": "en fazla {ms} ms gecikme",
       "made": "Oluşturuldu: {date}",
       "tabResult": "Sonuç",
       "tabOverview": "Genel bakış",

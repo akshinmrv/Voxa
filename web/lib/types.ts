@@ -244,7 +244,7 @@ export type VoxaSettings = {
   /** The Whisper model a new dub transcribes with. */
   defaultWhisperModel?: string;
   providers: Record<string, ProviderSettings>;
-  translation: { prompt: string | null; fallback: string | null };
+  translation: { prompt: string | null; fallback: string | null; glossary?: string | null };
   speech: { instructions: string | null; presets: string[] };
   advanced: {
     speechRate: number | null;
@@ -270,7 +270,7 @@ export type SettingsPatch = {
   defaultTranscriber?: "whisper" | "gigaam";
   defaultWhisperModel?: string;
   providers?: Record<string, ProviderSettings>;
-  translation?: { prompt?: string | null; fallback?: string | null };
+  translation?: { prompt?: string | null; fallback?: string | null; glossary?: string | null };
   speech?: { instructions?: string | null; presets?: string[] };
   advanced?: {
     speechRate?: number | null;
