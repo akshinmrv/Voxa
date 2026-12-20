@@ -260,6 +260,12 @@ including third-party libraries.
 
 Whisper models: `tiny`, `base`, `small`, `medium`, `large`, `turbo` (`--whisper_model`).
 `--whisper-backend faster` runs the same models through CTranslate2, 2 to 4 times quicker.
+`--whisper-backend auto` picks faster-whisper where there is an NVIDIA GPU and faster-whisper is
+installed (`pip install 'voxa-dub[faster]'`), and openai-whisper elsewhere. If faster-whisper
+fails to start, for example because CTranslate2 can't find the CUDA libraries it needs, the run
+says so and transcribes with openai-whisper. The console's jobs use `auto`; the CLI's default
+stays `openai`. faster-whisper keeps its own copy of each model, so the first job it transcribes
+downloads the model again.
 
 `--whisper-backend gigaam` transcribes with [GigaAM](https://github.com/salute-developers/GigaAM)
 (MIT), installed once with `voxa engines install gigaam`. It knows 21 languages: `az` `ba` `be`

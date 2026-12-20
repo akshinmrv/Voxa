@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `TORCHINDUCTOR_COMPILE_THREADS` as well as `OMP_NUM_THREADS` and `MKL_NUM_THREADS`. Each
   engine worker sets torch's threads from it. A value you set is never overwritten. Off a
   container (Windows, macOS, a desktop Linux) the number is the same as before.
+- **The console transcribes with faster-whisper on an NVIDIA GPU** when it is installed
+  (audit F-04). Its jobs pass the new `--whisper-backend auto`, which picks faster-whisper there
+  and openai-whisper elsewhere, and turns to openai-whisper if faster-whisper fails to start.
+  The Studio and the job page name the backend, and a job's metrics (and `metrics.json`) record
+  it. `voxa doctor` says when faster-whisper would serve the console on this GPU. The CLI's
+  default stays `openai`.
 
 ### Fixed
 

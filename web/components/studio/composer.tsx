@@ -14,8 +14,10 @@ import {
 } from "lucide-react";
 import { createJob, getKeys, getOptions, getServices, getSettings, uploadVideo } from "@/lib/api";
 import {
+  backendName,
   configFor,
   effectiveConfig,
+  expectedWhisperBackend,
   KEYED_TRANSLATORS,
   STUDIO_CHOICE_KEY,
   type ConfigChoice,
@@ -278,7 +280,11 @@ export function Composer() {
   ].sort((a, b) => langName(a).localeCompare(langName(b)));
   const totalSeconds = files.reduce((sum, f) => sum + (durations[fileKey(f)] ?? 0), 0);
   const moreSummary = [
-    config.transcriber === "gigaam" ? "GigaAM" : ts("moreWhisper", { model: config.whisperModel }),
+    config.transcriber === "gigaam"
+      ? "GigaAM"
+      : `${ts("moreWhisper", { model: config.whisperModel })} · ${backendName(
+          expectedWhisperBackend(options, settingsQuery.data),
+        )}`,
     config.sourceLang ? langName(config.sourceLang) : null,
     config.diarize && !config.subtitlesOnly ? ts("moreSpeakers") : null,
     config.separate && !config.subtitlesOnly ? ts("moreBackground") : null,

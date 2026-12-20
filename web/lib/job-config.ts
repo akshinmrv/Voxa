@@ -118,3 +118,27 @@ export function choiceFromJob(config: JobConfig): ConfigChoice {
     offline: config.offline,
   };
 }
+
+/** A Whisper backend by the name people know it by. */
+export function backendName(backend: string): string {
+  const names: Record<string, string> = {
+    faster: "faster-whisper",
+    openai: "openai-whisper",
+    gigaam: "GigaAM",
+  };
+  return names[backend] ?? backend;
+}
+
+/**
+ * What a console job's Whisper will run as (voxa --whisper-backend auto): faster-whisper on a
+ * CUDA GPU when it is installed and Settings leave the models on the GPU, else openai-whisper.
+ */
+export function expectedWhisperBackend(
+  options: VoxaOptions,
+  settings: VoxaSettings | undefined,
+): "faster" | "openai" {
+  const device = settings?.advanced?.device ?? "auto";
+  return options.gpu?.cuda && options.fasterWhisper && (device === "auto" || device === "cuda")
+    ? "faster"
+    : "openai";
+}

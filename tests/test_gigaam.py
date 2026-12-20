@@ -347,11 +347,14 @@ def test_a_console_job_transcribes_with_gigaam_in_the_language_given(console):
     cmd = console.command(transcriber="gigaam", sourceLang="az")
     assert cmd[cmd.index("--whisper-backend") + 1] == "gigaam"
     assert cmd[cmd.index("--source-lang") + 1] == "az"
+    # Whisper: voxa picks faster-whisper on a CUDA GPU, else openai-whisper (audit F-04).
     plain = console.command()
-    assert "--whisper-backend" not in plain and "--source-lang" not in plain
+    assert plain[plain.index("--whisper-backend") + 1] == "auto"
+    assert "--source-lang" not in plain
     # The language helps Whisper too.
     whisper = console.command(sourceLang="tr")
-    assert "--whisper-backend" not in whisper and "--source-lang" in whisper
+    assert whisper[whisper.index("--whisper-backend") + 1] == "auto"
+    assert "--source-lang" in whisper
 
 
 def test_a_source_language_is_a_language_code(console):

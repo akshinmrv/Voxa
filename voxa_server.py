@@ -188,6 +188,8 @@ def build_options() -> dict:
         # So Settings can offer the GPUs this machine has: CUDA, or Apple's (MPS).
         "gpu": {"cuda": bool(voxa.torch is not None and voxa.torch.cuda.is_available()),
                 "mps": voxa.mps_usable()},
+        # So the Studio can say Whisper runs as faster-whisper, which it does on a CUDA GPU.
+        "fasterWhisper": voxa._has_module("faster_whisper"),
     }
 
 
@@ -470,7 +472,8 @@ def _of_run(paths, preview: Optional[int]) -> list:
 def job_metrics(report: dict) -> dict:
     """What a run measured, from its metrics.json (voxa's RunMetrics), in the console API's
     shape (audit F-11): seconds per part of the run, lines voiced, seconds per line, quality
-    gate flags, worst drift, device and threads. A part the run didn't reach is None. Pure."""
+    gate flags, worst drift, device, threads and the Whisper backend that ran. A part the run
+    didn't reach is None. Pure."""
     stages = report.get("stages") or {}
 
     def seconds(*names: str) -> Optional[float]:
@@ -492,6 +495,7 @@ def job_metrics(report: dict) -> dict:
         "maxDriftMs": drift.get("max"),
         "device": report.get("device"),
         "threads": report.get("threads"),
+        "whisperBackend": report.get("whisper_backend"),
     }
 
 
@@ -750,8 +754,8 @@ async def _run_steps(job: Job) -> None:
             "--whisper_model", cfg.whisperModel,
             "--output-dir", str(job.work_dir),
         ]
-        if cfg.transcriber == "gigaam":
-            cmd += ["--whisper-backend", "gigaam"]
+        # Whisper: faster-whisper on an NVIDIA GPU when it is installed, else openai-whisper.
+        cmd += ["--whisper-backend", "gigaam" if cfg.transcriber == "gigaam" else "auto"]
         if cfg.sourceLang:
             cmd += ["--source-lang", cfg.sourceLang]
         # Apply the operator's saved per-provider model (P1) and translation style (P2).

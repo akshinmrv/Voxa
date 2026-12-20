@@ -173,7 +173,8 @@ _REPORT = {"voxa": "2.4.0", "status": "done", "total_seconds": 290.6,
                       "translation": {"seconds": 0.0, "skipped": True},
                       "synthesis": {"seconds": 260.2}, "assembly": {"seconds": 3.4}},
            "lines": 31, "sec_per_line": 8.39, "drift_ms": {"median": 0, "max": 22},
-           "flagged": 0, "checked": 31, "device": "cuda", "threads": 10}
+           "flagged": 0, "checked": 31, "device": "cuda", "threads": 10,
+           "whisper_backend": "faster"}
 
 
 def test_metrics_json_becomes_the_apis_shape():
@@ -181,7 +182,7 @@ def test_metrics_json_becomes_the_apis_shape():
         "timings": {"pre": 1.03, "transcribe": 21.11, "translate": 0.0, "synth": 260.2,
                     "assemble": 3.4},
         "totalSeconds": 290.6, "phrases": 31, "secPerPhrase": 8.39, "flagged": 0,
-        "maxDriftMs": 22, "device": "cuda", "threads": 10}
+        "maxDriftMs": 22, "device": "cuda", "threads": 10, "whisperBackend": "faster"}
 
 
 def test_a_run_that_stopped_early_has_no_numbers_for_what_it_didnt_reach():

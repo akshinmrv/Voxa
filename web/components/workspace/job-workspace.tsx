@@ -51,6 +51,7 @@ import {
   useOpenInStudio,
   useReveal,
 } from "@/components/library/job-actions";
+import { backendName } from "@/lib/job-config";
 import { LivePath } from "./live-path";
 import { LogPanel } from "./log-panel";
 import { LinesView } from "./lines-view";
@@ -417,6 +418,9 @@ export function JobWorkspace({ jobId }: { jobId: string }) {
             <dt className="text-muted-foreground">{tn("transcriber")}</dt>
             <dd>
               {config.transcriber === "gigaam" ? "GigaAM" : `Whisper ${config.whisperModel}`}
+              {config.transcriber !== "gigaam" && job.metrics?.whisperBackend
+                ? ` · ${backendName(job.metrics.whisperBackend)}`
+                : ""}
               {config.sourceLang ? ` · ${config.sourceLang}` : ""}
             </dd>
             {took && (

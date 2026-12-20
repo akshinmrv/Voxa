@@ -83,6 +83,8 @@ export type VoxaOptions = {
   offline?: { ollama: boolean; ollamaModels: string[]; piper: boolean };
   /** The GPUs this machine has that the local models could use. */
   gpu?: { cuda: boolean; mps: boolean };
+  /** Whether faster-whisper is installed: a CUDA GPU then transcribes with it. */
+  fasterWhisper?: boolean;
 };
 
 export type JobConfig = {
@@ -181,6 +183,28 @@ export type JobSummary = {
   queuePosition?: number | null;
   /** Stopped from the console, rather than failed. */
   cancelled?: boolean;
+  /** What its last run measured (null until a run leaves metrics). */
+  metrics?: JobMetrics | null;
+};
+
+/** Mirrors voxa_server.job_metrics(): a run's numbers, from its metrics.json. */
+export type JobMetrics = {
+  timings: {
+    pre: number | null;
+    transcribe: number | null;
+    translate: number | null;
+    synth: number | null;
+    assemble: number | null;
+  };
+  totalSeconds: number | null;
+  phrases: number | null;
+  secPerPhrase: number | null;
+  flagged: number | null;
+  maxDriftMs: number | null;
+  device: string | null;
+  threads: number | null;
+  /** The Whisper backend that transcribed: "openai", "faster" or "gigaam". */
+  whisperBackend?: string | null;
 };
 
 /** One translated line of a job (GET /api/jobs/{id}/translation). */

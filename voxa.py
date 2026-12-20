@@ -1593,6 +1593,7 @@ class RunMetrics:
             "threads": getattr(args, "threads_used", None),
             "device": self.device or getattr(args, "device", None),
             "whisper_model": getattr(args, "whisper_model", None),
+            "whisper_backend": getattr(args, "whisper_backend", None),
             "translator": getattr(args, "translator", None),
             "tts": getattr(args, "tts", None), "target_lang": getattr(args, "target_lang", None),
             "lines": voiced,
@@ -4835,6 +4836,67 @@ def transcribe_on(device: str, transcribe: Callable[[str], Tuple[List[Dict], str
         return transcribe("cpu")
 
 
+def _faster_model_name(model_name: str) -> str:
+    """faster-whisper's name for a Whisper model: it calls turbo 'large-v3-turbo'. Pure."""
+    return "large-v3-turbo" if model_name == "turbo" else model_name
+
+
+def _faster_whisper_on_disk(model_name: str) -> bool:
+    """Whether faster-whisper has `model_name` in its cache, so it loads with no network."""
+    try:
+        from faster_whisper.utils import download_model
+        download_model(_faster_model_name(model_name), local_files_only=True)
+        return True
+    except Exception:
+        return False
+
+
+def pick_whisper_backend(cuda: bool, faster_installed: bool, offline: bool = False,
+                         faster_cached: bool = False) -> str:
+    """What --whisper-backend auto transcribes with: faster-whisper on an NVIDIA GPU when it
+    is installed (and, for an --offline run, has the model on disk), else openai-whisper.
+    Pure."""
+    if cuda and faster_installed and (faster_cached or not offline):
+        return "faster"
+    return "openai"
+
+
+def resolve_whisper_backend(args) -> None:
+    """Turns --whisper-backend auto into the backend it picks, so the stage signature, the
+    log and metrics.json name the one that runs; args.whisper_backend_auto remembers that
+    it was picked, so a failing faster-whisper can give way to openai-whisper."""
+    args.whisper_backend_auto = args.whisper_backend == "auto"
+    if not args.whisper_backend_auto:
+        return
+    cuda = (getattr(args, "device", "auto") in ("auto", "cuda")
+            and torch is not None and torch.cuda.is_available())
+    installed = _has_module("faster_whisper")
+    offline = bool(getattr(args, "offline", False))
+    cached = offline and installed and _faster_whisper_on_disk(args.whisper_model)
+    args.whisper_backend = pick_whisper_backend(cuda, installed, offline, cached)
+
+
+def transcribe_whisper(args, audio_path: str, device: str,
+                       logger) -> Tuple[List[Dict], str]:
+    """Whisper with the run's model and backend. When auto picked faster-whisper and it
+    fails (CTranslate2 without the CUDA libraries it needs, say), openai-whisper transcribes
+    instead, and args.whisper_backend says so; a backend asked for by name fails as before."""
+    def run(backend: str) -> Tuple[List[Dict], str]:
+        return transcribe_on(device, lambda d: transcribe_audio(
+            audio_path, args.whisper_model, backend, d, getattr(args, "source_lang", None)),
+            logger)
+
+    if args.whisper_backend != "faster" or not getattr(args, "whisper_backend_auto", False):
+        return run(args.whisper_backend)
+    try:
+        return run("faster")
+    except Exception as e:
+        logger.warning(f"⚠️  faster-whisper failed ({str(e)[:160]}); transcribing with "
+                       f"openai-whisper instead")
+        args.whisper_backend = "openai"
+        return run("openai")
+
+
 def transcribe_audio(audio_path: str, model_name: str, backend: str,
                      device: str, language: Optional[str] = None) -> Tuple[List[Dict], str]:
     """Transcribe audio and return (segments, detected_language). `segments` is a list
@@ -4849,9 +4911,8 @@ def transcribe_audio(audio_path: str, model_name: str, backend: str,
         if device == "mps":
             device = "cpu"      # CTranslate2, under faster-whisper, has no Apple GPU support
         compute_type = "float16" if device == "cuda" else "int8"
-        # faster-whisper names the turbo model 'large-v3-turbo'.
-        fw_model = "large-v3-turbo" if model_name == "turbo" else model_name
-        model = WhisperModel(fw_model, device=device, compute_type=compute_type)
+        model = WhisperModel(_faster_model_name(model_name), device=device,
+                             compute_type=compute_type)
         # vad_filter drops non-speech regions (music/silence intros) at the source;
         # word_timestamps give an accurate speech onset per segment (see _refine_bounds).
         seg_iter, info = model.transcribe(audio_path, vad_filter=True, word_timestamps=True,
@@ -6154,10 +6215,10 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
                         str(audio_clean), args, work_dir, d, logger,
                         listen_path=str(audio_clean if separate else audio_wav)), logger)
             else:
-                segments, detected_lang = transcribe_on(
-                    device, lambda d: transcribe_audio(
-                        str(audio_clean), args.whisper_model, args.whisper_backend, d,
-                        getattr(args, "source_lang", None)), logger)
+                segments, detected_lang = transcribe_whisper(args, str(audio_clean), device,
+                                                             logger)
+                # faster-whisper may have given way to openai-whisper: record the one that ran.
+                transcription_sig = stage_signature('transcription', args)
             logger.info(f"🌍 Detected language: {detected_lang}")
             # Kept for the translation, which a later run may resume without transcribing.
             state.state["source_language"] = detected_lang or None
@@ -6631,14 +6692,16 @@ Examples:
     parser.add_argument("--whisper_model", default=DEFAULT_WHISPER_MODEL,
                         choices=["tiny", "base", "small", "medium", "large", "turbo"],
                         help=f"Whisper model size (default: {DEFAULT_WHISPER_MODEL})")
-    parser.add_argument("--whisper-backend", choices=["openai", "faster", "gigaam"],
+    parser.add_argument("--whisper-backend", choices=["openai", "faster", "gigaam", "auto"],
                         default="openai",
                         help="Transcription engine: openai (openai-whisper, default), "
                              "faster (faster-whisper — 2-4x faster; "
-                             "pip install 'voxa-dub[faster]') "
-                             "or gigaam (GigaAM, far more accurate in the 21 languages it "
+                             "pip install 'voxa-dub[faster]'), "
+                             "gigaam (GigaAM, far more accurate in the 21 languages it "
                              "knows, Azerbaijani among them; Whisper transcribes the rest; "
-                             "voxa engines install gigaam)")
+                             "voxa engines install gigaam), "
+                             "or auto (faster on an NVIDIA GPU when faster-whisper is "
+                             "installed, else openai; the console uses it)")
     parser.add_argument("--source-lang", type=str.lower, default=None, metavar="CODE",
                         help="The video's language (az, en, ...), so it isn't guessed: Whisper "
                              "can take one language for a near one, as Azerbaijani for "
@@ -6892,6 +6955,7 @@ Examples:
     if not _check_runtime_deps():
         return 1
     _apply_runtime_patches()
+    resolve_whisper_backend(args)
 
     # Fail fast if an LLM translator is selected but no API key is available. A dry run
     # reports this in its plan instead, so every problem surfaces in one pass.
@@ -7426,11 +7490,15 @@ def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]
     else:
         add("Speed", "GPU", "warn", "none — Whisper and the local voices run on the CPU, slower")
     add("Speed", "Threads", "ok", doctor_threads(cpu_limits(), os.environ.get("OMP_NUM_THREADS")))
+    cuda = torch is not None and torch.cuda.is_available()
     if _has_module("faster_whisper"):
-        add("Speed", "faster-whisper", "ok", "installed (--whisper-backend faster)")
+        add("Speed", "faster-whisper", "ok",
+            "installed: the console transcribes with it on this GPU (--whisper-backend auto)"
+            if cuda else "installed (--whisper-backend faster)")
     else:
-        add("Speed", "faster-whisper", "off", "2-4× quicker transcription",
-            _install_hint("faster"))
+        add("Speed", "faster-whisper", "off",
+            "the console would transcribe with it on this GPU, quicker than openai-whisper"
+            if cuda else "2-4× quicker transcription", _install_hint("faster"))
 
     # ── Translation ──
     add("Translation", "Google", "ok", "free, no key; needs the internet")
