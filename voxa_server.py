@@ -1570,9 +1570,11 @@ def disk_shortfall(job: "Job", free: Optional[int] = None,
 
 
 async def _wait_for_disk(job: "Job") -> None:
-    """Hold `job` in the queue while the disk is short, saying why once each time it changes."""
+    """Hold `job` in the queue while the disk is short, saying why once each time it changes.
+    The check runs right here, not in a thread: it is one stat and one disk_usage, and a job
+    with room must reach the queue in the order it came, before the next one does."""
     while True:
-        reason = await asyncio.to_thread(disk_shortfall, job)
+        reason = disk_shortfall(job)
         if reason is None:
             if job.waiting:
                 job.waiting = None

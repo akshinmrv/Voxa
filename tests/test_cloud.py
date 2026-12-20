@@ -172,6 +172,7 @@ def test_cloud_setup_makes_the_home_the_keys_and_a_script_that_keeps_serve_runni
     keys.write_text("OPENAI_API_KEY=sk-test-not-real\n# a note\nHF_TOKEN=hf-test\n",
                     encoding="utf-8")
     home = tmp_path / "home"
+    monkeypatch.setattr(voxa, "_has_module", lambda name: True)    # fastapi and uvicorn
     assert voxa.cloud_cli(["setup", "--home", str(home), "--env-file", str(keys),
                            "--port", "8100"]) == 0
     out = capsys.readouterr().out
@@ -199,3 +200,17 @@ def test_cloud_setup_stops_when_serve_cant_run(tmp_path, capsys, monkeypatch):
     assert voxa.cloud_cli(["setup", "--home", str(tmp_path / "home")]) == 1
     assert "needs uvicorn" in capsys.readouterr().out
     assert not (tmp_path / "home").exists()
+
+
+def test_dubs_with_room_reach_the_queue_in_the_order_they_came(tmp_path):
+    """The disk check mustn't let a later dub overtake: it runs before the queue, in order."""
+    first, second = _job(tmp_path, job_id="first"), _job(tmp_path, job_id="second")
+    order = []
+
+    async def main():
+        async def go(job):
+            await srv._wait_for_disk(job)
+            order.append(job.id)
+        await asyncio.gather(go(first), go(second))
+    asyncio.run(main())
+    assert order == ["first", "second"]
