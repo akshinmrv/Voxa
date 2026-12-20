@@ -142,7 +142,7 @@ except ImportError:
 #  OpenAI translation config
 # ─────────────────────────────────────────────
 # Default models — easily swappable. Override at runtime with --<provider>_model.
-DEFAULT_OPENAI_MODEL = "gpt-5"
+DEFAULT_OPENAI_MODEL = "gpt-5.5"   # gpt-5 answers 404, deprecated (checked 2026-12-20)
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-8"
 # OpenRouter is an OpenAI-compatible gateway to many vendors; model names are vendor-prefixed
 # (e.g. "openai/gpt-4o-mini", "deepseek/deepseek-chat", "google/gemini-2.0-flash-001").

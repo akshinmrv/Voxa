@@ -67,6 +67,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   quality gate's listening check and the check that cuts what an engine says after a line
   failed without a word: with faster-whisper installed, neither had been running. Voxa now
   decodes the audio with FFmpeg and gives faster-whisper the samples.
+- The OpenAI translator's default model is `gpt-5.5`. OpenAI retired `gpt-5`, which answered
+  404, so `--translator openai` without `--openai_model` left every line untranslated.
 
 ## [2.4.0] - 2026-12-18
 
