@@ -135,3 +135,45 @@ def test_the_console_says_whether_faster_whisper_is_installed(monkeypatch):
     assert srv.build_options()["fasterWhisper"] is True
     monkeypatch.setattr(voxa, "_has_module", lambda name: False)
     assert srv.build_options()["fasterWhisper"] is False
+
+
+# ── faster-whisper hears decoded audio, not a path ──
+# faster-whisper 1.2.1 decodes a path with PyAV and passes av.open() a metadata_errors argument
+# that PyAV 19 no longer takes: every path failed, and the quality gate's checks failed quietly.
+
+def test_faster_whisper_gets_the_audio_decoded_not_the_path(monkeypatch):
+    heard = []
+
+    class Model:
+        def transcribe(self, audio, **kwargs):
+            heard.append((audio, kwargs))
+            return iter([]), SimpleNamespace(language="en")
+
+    monkeypatch.setattr(voxa, "_audio_for_faster", lambda path: ("decoded", str(path)))
+    voxa._FasterFromAudio(Model()).transcribe("clip.wav", language="tr", word_timestamps=True)
+    assert heard == [(("decoded", "clip.wav"), {"language": "tr", "word_timestamps": True})]
+
+
+def test_the_gate_and_the_run_on_check_get_a_model_that_decodes(monkeypatch):
+    class WhisperModel:
+        def __init__(self, name, device, compute_type):
+            self.name = name
+
+    monkeypatch.setitem(voxa.sys.modules, "faster_whisper",
+                        SimpleNamespace(WhisperModel=WhisperModel))
+    monkeypatch.setattr(voxa, "_gate_asr_model", None)
+    model = voxa._get_gate_asr("small")
+    assert isinstance(model, voxa._FasterFromAudio) and model.model.name == "small"
+
+
+def test_audio_for_faster_is_16_khz_mono_float(tmp_path):
+    if voxa.whisper is None or not voxa.shutil.which("ffmpeg"):
+        pytest.skip("needs openai-whisper and FFmpeg")
+    import numpy as np
+    import soundfile as sf
+    path = tmp_path / "tone.wav"
+    t = np.arange(int(1.5 * 24000)) / 24000
+    sf.write(str(path), np.stack([np.sin(2 * np.pi * 440 * t)] * 2, axis=1) * 0.3, 24000)
+    audio = voxa._audio_for_faster(path)
+    assert audio.dtype == np.float32 and audio.ndim == 1
+    assert abs(len(audio) - 24000) <= 16      # 1.5 s at 16 kHz

@@ -4836,6 +4836,28 @@ def transcribe_on(device: str, transcribe: Callable[[str], Tuple[List[Dict], str
         return transcribe("cpu")
 
 
+def _audio_for_faster(path) -> "np.ndarray":
+    """The audio as faster-whisper hears it: 16 kHz mono float32, decoded by FFmpeg (through
+    openai-whisper's load_audio). faster-whisper decodes a path with PyAV itself, passing
+    av.open() a metadata_errors argument that PyAV 19 no longer takes, so with today's PyAV a
+    path fails and an array doesn't."""
+    if whisper is not None:
+        return whisper.load_audio(str(path))
+    from faster_whisper import decode_audio
+    return decode_audio(str(path))
+
+
+class _FasterFromAudio:
+    """A faster-whisper model whose transcribe() takes a path, as the clip checks call it,
+    and hands faster-whisper the decoded audio (see _audio_for_faster)."""
+
+    def __init__(self, model):
+        self.model = model
+
+    def transcribe(self, path, **kwargs):
+        return self.model.transcribe(_audio_for_faster(path), **kwargs)
+
+
 def _faster_model_name(model_name: str) -> str:
     """faster-whisper's name for a Whisper model: it calls turbo 'large-v3-turbo'. Pure."""
     return "large-v3-turbo" if model_name == "turbo" else model_name
@@ -4915,8 +4937,8 @@ def transcribe_audio(audio_path: str, model_name: str, backend: str,
                              compute_type=compute_type)
         # vad_filter drops non-speech regions (music/silence intros) at the source;
         # word_timestamps give an accurate speech onset per segment (see _refine_bounds).
-        seg_iter, info = model.transcribe(audio_path, vad_filter=True, word_timestamps=True,
-                                          language=language)
+        seg_iter, info = _FasterFromAudio(model).transcribe(
+            audio_path, vad_filter=True, word_timestamps=True, language=language)
         segments = []
         for s in seg_iter:
             words = [(w.start, w.end) for w in (getattr(s, "words", None) or [])]
@@ -5181,8 +5203,8 @@ def _get_gate_asr(model_name: str = "tiny"):
                         "scoring without ASR round-trip")
         return None
     device = "cuda" if (torch is not None and torch.cuda.is_available()) else "cpu"
-    _gate_asr_model = WhisperModel(model_name, device=device,
-                                   compute_type="float16" if device == "cuda" else "int8")
+    _gate_asr_model = _FasterFromAudio(WhisperModel(
+        model_name, device=device, compute_type="float16" if device == "cuda" else "int8"))
     _gate_asr_name = model_name
     return _gate_asr_model
 

@@ -40,11 +40,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and openai-whisper elsewhere, and turns to openai-whisper if faster-whisper fails to start.
   The Studio and the job page name the backend, and a job's metrics (and `metrics.json`) record
   it. `voxa doctor` says when faster-whisper would serve the console on this GPU. The CLI's
-  default stays `openai`.
+  default stays `openai`. On an A100 with the turbo model, faster-whisper transcribed a
+  3-minute video in 6 s instead of 15 s and a 10-minute one in 12 to 14 s instead of 26 s,
+  and heard as many of the 50 glossary names, or one more
+  (`benchmarks/results/2026-12-20-f04-transcription-tr.jsonl`).
 
 ### Fixed
 
 - `voxa doctor | head` no longer ends with a `BrokenPipeError` traceback (audit F-12).
+- faster-whisper works again with PyAV 19. faster-whisper 1.2.1 opens an audio file with an
+  `av.open()` argument PyAV 19 no longer takes, so `--whisper-backend faster` failed, and the
+  quality gate's listening check and the check that cuts what an engine says after a line
+  failed without a word: with faster-whisper installed, neither had been running. Voxa now
+  decodes the audio with FFmpeg and gives faster-whisper the samples.
 
 ## [2.4.0] - 2026-12-18
 

@@ -148,6 +148,7 @@ def test_faster_whisper_stays_on_the_cpu(monkeypatch):
             return iter([]), SimpleNamespace(language="en")
 
     monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=WhisperModel))
+    monkeypatch.setattr(voxa, "_audio_for_faster", lambda path: [0.0])
     voxa.transcribe_audio("a.wav", "base", "faster", "mps")
     assert made == {"device": "cpu", "compute_type": "int8"}
 

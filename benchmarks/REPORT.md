@@ -35,6 +35,35 @@ CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB
 
 Names (openai): heard 43/46, kept in translation 44/44
 
+## talk-03m → tr, voxcpm, quality gate, `--whisper_model turbo --whisper-backend auto`
+
+CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB
+
+- NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB; Linux-6.8.0-138-generic-x86_64-with-glibc2.39; CPU quota 31.125
+
+| Metric | B1 @f04-decoded |
+|---|---|
+| Wall time (s) | 139.47 (+0%) |
+| Wall s per video minute | 45.42 (+0%) |
+| extract_audio (s, mean) | 0.23 (+0%) |
+| clean_audio (s, mean) | 0.88 (+0%) |
+| transcription (s, mean) | 5.94 (+0%) |
+| merge_sentences (s, mean) | 0 |
+| translation (s, mean) | 0.01 (+0%) |
+| synthesis (s, mean) | 124.12 (+0%) |
+| assembly (s, mean) | 3.51 (+0%) |
+| Seconds per line | 4 (+0%) |
+| GPU sm avg (%) | 40.3 (+0%) |
+| GPU sm p95 (%) | 99 (+0%) |
+| CPU throttled (%) | 1.93 (+0%) |
+| Threads (max) | 423 (+0%) |
+| Peak memory (MB) | 2645.8 (+0%) |
+| GPU memory peak (MB, whole GPU) | 8213 (+0%) |
+| Quality gate flags per dub | 1 (+0%) |
+| Drift median (ms) | 0 |
+| Drift max (ms) | 8 (+0%) |
+| Cost per video minute | 0.0278 (+0%) |
+
 ## talk-10m → tr, voxcpm, quality gate, `--whisper_model base`
 
 CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB

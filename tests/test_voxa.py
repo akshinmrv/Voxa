@@ -857,6 +857,7 @@ def test_transcribe_faster_normalizes(monkeypatch):
             return iter([_Seg(0.0, 1.0, " hi"), _Seg(1.0, 2.0, " there")]), _Info()
 
     monkeypatch.setattr(fw, "WhisperModel", _Model)
+    monkeypatch.setattr(voxa, "_audio_for_faster", lambda path: [0.0])
     segs, lang = voxa.transcribe_audio("x.wav", "tiny", "faster", "cpu")
     assert lang == "en"
     assert segs == [{"start": 0.0, "end": 1.0, "text": " hi", "no_speech_prob": 0.0},
