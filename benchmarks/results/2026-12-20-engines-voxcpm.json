@@ -1,0 +1,294 @@
+{
+  "engine": "voxcpm",
+  "lines": 61,
+  "machine": {
+    "os": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 256,
+    "affinity": 256,
+    "cpu_quota": 31.125,
+    "gpu": "NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB",
+    "omp_num_threads": null,
+    "voxa": "voxa 2.4.0",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "label": "48b82d9",
+  "experiments": [
+    {
+      "experiment": "E1 one at a time",
+      "processes": 1,
+      "threads": 1,
+      "compile": true,
+      "lines": 61,
+      "failed": 0,
+      "errors": [],
+      "wall_seconds": 91.25,
+      "lines_per_minute": 40.11,
+      "audio_seconds_per_second": 3.302,
+      "line_seconds_mean": 1.45,
+      "load_seconds": [
+        59.95
+      ],
+      "warmup_seconds": [
+        2.54
+      ],
+      "gpu_sm": {
+        "avg": 94.3,
+        "p95": 99.0,
+        "samples": 91
+      },
+      "gpu_memory_mb": {
+        "peak": 8083.0,
+        "avg": 8068
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e0",
+      "wer_mean": 0.136,
+      "wer_over_0_3": 8,
+      "seconds_per_char": 0.061
+    },
+    {
+      "experiment": "E2 2 processes",
+      "processes": 2,
+      "threads": 1,
+      "compile": true,
+      "lines": 61,
+      "failed": 0,
+      "errors": [],
+      "wall_seconds": 108.85,
+      "lines_per_minute": 33.63,
+      "audio_seconds_per_second": 2.786,
+      "line_seconds_mean": 3.47,
+      "load_seconds": [
+        70.1,
+        69.83
+      ],
+      "warmup_seconds": [
+        3.31,
+        3.42
+      ],
+      "gpu_sm": {
+        "avg": 98.1,
+        "p95": 100.0,
+        "samples": 108
+      },
+      "gpu_memory_mb": {
+        "peak": 17602.0,
+        "avg": 17125
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e1",
+      "wer_mean": 0.118,
+      "wer_over_0_3": 6,
+      "seconds_per_char": 0.0617
+    },
+    {
+      "experiment": "E2 3 processes",
+      "processes": 3,
+      "threads": 1,
+      "compile": true,
+      "lines": 61,
+      "failed": 0,
+      "errors": [],
+      "wall_seconds": 115.4,
+      "lines_per_minute": 31.72,
+      "audio_seconds_per_second": 2.601,
+      "line_seconds_mean": 5.25,
+      "load_seconds": [
+        69.86,
+        69.47,
+        69.83
+      ],
+      "warmup_seconds": [
+        4.12,
+        3.82,
+        4.19
+      ],
+      "gpu_sm": {
+        "avg": 97.2,
+        "p95": 100.0,
+        "samples": 111
+      },
+      "gpu_memory_mb": {
+        "peak": 25260.0,
+        "avg": 24624
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e2",
+      "wer_mean": 0.108,
+      "wer_over_0_3": 5,
+      "seconds_per_char": 0.0613
+    },
+    {
+      "experiment": "E3 2 threads",
+      "processes": 1,
+      "threads": 2,
+      "compile": true,
+      "lines": 61,
+      "failed": 11,
+      "errors": [
+        "RuntimeError: The expanded size of the tensor (133) must match the existing size (132) at non-singleton dimension 2.  Target sizes: [1, 2, 133, 128].  Tensor sizes: [2, 132, 128]",
+        "RuntimeError: The expanded size of the tensor (142) must match the existing size (163) at non-singleton dimension 2.  Target sizes: [1, 2, 142, 128].  Tensor sizes: [2, 163, 128]",
+        "RuntimeError: The expanded size of the tensor (144) must match the existing size (143) at non-singleton dimension 2.  Target sizes: [1, 2, 144, 128].  Tensor sizes: [2, 143, 128]"
+      ],
+      "wall_seconds": 56.65,
+      "lines_per_minute": 52.96,
+      "audio_seconds_per_second": 3.197,
+      "line_seconds_mean": 2.12,
+      "load_seconds": [
+        53.33
+      ],
+      "warmup_seconds": [
+        2.74
+      ],
+      "gpu_sm": {
+        "avg": 90.7,
+        "p95": 100.0,
+        "samples": 57
+      },
+      "gpu_memory_mb": {
+        "peak": 10319.0,
+        "avg": 9843
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e3",
+      "wer_mean": 0.792,
+      "wer_over_0_3": 39,
+      "seconds_per_char": 0.0499
+    },
+    {
+      "experiment": "E3 3 threads",
+      "processes": 1,
+      "threads": 3,
+      "compile": true,
+      "lines": 61,
+      "failed": 10,
+      "errors": [
+        "RuntimeError: The expanded size of the tensor (136) must match the existing size (163) at non-singleton dimension 2.  Target sizes: [1, 2, 136, 128].  Tensor sizes: [2, 163, 128]",
+        "RuntimeError: The expanded size of the tensor (137) must match the existing size (136) at non-singleton dimension 2.  Target sizes: [1, 2, 137, 128].  Tensor sizes: [2, 136, 128]",
+        "RuntimeError: The expanded size of the tensor (140) must match the existing size (139) at non-singleton dimension 2.  Target sizes: [1, 2, 140, 128].  Tensor sizes: [2, 139, 128]"
+      ],
+      "wall_seconds": 56.26,
+      "lines_per_minute": 54.39,
+      "audio_seconds_per_second": 3.174,
+      "line_seconds_mean": 3.03,
+      "load_seconds": [
+        54.51
+      ],
+      "warmup_seconds": [
+        2.53
+      ],
+      "gpu_sm": {
+        "avg": 91.3,
+        "p95": 100.0,
+        "samples": 56
+      },
+      "gpu_memory_mb": {
+        "peak": 10693.0,
+        "avg": 10166
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e4",
+      "wer_mean": 1.086,
+      "wer_over_0_3": 50,
+      "seconds_per_char": 0.0505
+    },
+    {
+      "experiment": "E4 one at a time, no compile",
+      "processes": 1,
+      "threads": 1,
+      "compile": false,
+      "lines": 61,
+      "failed": 0,
+      "errors": [],
+      "wall_seconds": 244.26,
+      "lines_per_minute": 14.98,
+      "audio_seconds_per_second": 1.236,
+      "line_seconds_mean": 3.99,
+      "load_seconds": [
+        39.63
+      ],
+      "warmup_seconds": [
+        4.56
+      ],
+      "gpu_sm": {
+        "avg": 45.6,
+        "p95": 50.0,
+        "samples": 243
+      },
+      "gpu_memory_mb": {
+        "peak": 8127.0,
+        "avg": 8122
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e5",
+      "wer_mean": 0.097,
+      "wer_over_0_3": 2,
+      "seconds_per_char": 0.0611
+    },
+    {
+      "experiment": "E3 2 threads, no compile",
+      "processes": 1,
+      "threads": 2,
+      "compile": false,
+      "lines": 61,
+      "failed": 2,
+      "errors": [
+        "RuntimeError: The expanded size of the tensor (148) must match the existing size (154) at non-singleton dimension 2.  Target sizes: [1, 2, 148, 128].  Tensor sizes: [2, 154, 128]",
+        "RuntimeError: The expanded size of the tensor (161) must match the existing size (139) at non-singleton dimension 2.  Target sizes: [1, 2, 161, 128].  Tensor sizes: [2, 139, 128]"
+      ],
+      "wall_seconds": 246.14,
+      "lines_per_minute": 14.38,
+      "audio_seconds_per_second": 0.997,
+      "line_seconds_mean": 8.26,
+      "load_seconds": [
+        39.58
+      ],
+      "warmup_seconds": [
+        4.42
+      ],
+      "gpu_sm": {
+        "avg": 38.0,
+        "p95": 51.0,
+        "samples": 236
+      },
+      "gpu_memory_mb": {
+        "peak": 9146.0,
+        "avg": 8696
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e6",
+      "wer_mean": 0.953,
+      "wer_over_0_3": 55,
+      "seconds_per_char": 0.0552
+    },
+    {
+      "experiment": "E3 3 threads, no compile",
+      "processes": 1,
+      "threads": 3,
+      "compile": false,
+      "lines": 61,
+      "failed": 1,
+      "errors": [
+        "RuntimeError: The expanded size of the tensor (154) must match the existing size (170) at non-singleton dimension 2.  Target sizes: [1, 2, 154, 128].  Tensor sizes: [2, 170, 128]"
+      ],
+      "wall_seconds": 236.48,
+      "lines_per_minute": 15.22,
+      "audio_seconds_per_second": 1.148,
+      "line_seconds_mean": 11.73,
+      "load_seconds": [
+        39.9
+      ],
+      "warmup_seconds": [
+        4.17
+      ],
+      "gpu_sm": {
+        "avg": 43.1,
+        "p95": 57.0,
+        "samples": 235
+      },
+      "gpu_memory_mb": {
+        "peak": 10037.0,
+        "avg": 9479
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-voxcpm/e7",
+      "wer_mean": 1.243,
+      "wer_over_0_3": 60,
+      "seconds_per_char": 0.0609
+    }
+  ]
+}

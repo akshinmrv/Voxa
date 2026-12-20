@@ -1,0 +1,193 @@
+{
+  "engine": "chatterbox",
+  "lines": 61,
+  "machine": {
+    "os": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 256,
+    "affinity": 256,
+    "cpu_quota": 31.125,
+    "gpu": "NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB",
+    "omp_num_threads": null,
+    "voxa": "voxa 2.4.0",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "label": "48b82d9",
+  "experiments": [
+    {
+      "experiment": "E1 one at a time",
+      "processes": 1,
+      "threads": 1,
+      "compile": true,
+      "lines": 61,
+      "failed": 0,
+      "errors": [],
+      "wall_seconds": 285.33,
+      "lines_per_minute": 12.83,
+      "audio_seconds_per_second": 1.342,
+      "line_seconds_mean": 4.64,
+      "load_seconds": [
+        36.49
+      ],
+      "warmup_seconds": [
+        16.41
+      ],
+      "gpu_sm": {
+        "avg": 39.6,
+        "p95": 72.0,
+        "samples": 283
+      },
+      "gpu_memory_mb": {
+        "peak": 5215.0,
+        "avg": 4894
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-chatterbox/e0",
+      "wer_mean": 0.107,
+      "wer_over_0_3": 2,
+      "seconds_per_char": 0.0809
+    },
+    {
+      "experiment": "E2 2 processes",
+      "processes": 2,
+      "threads": 1,
+      "compile": true,
+      "lines": 61,
+      "failed": 0,
+      "errors": [],
+      "wall_seconds": 160.47,
+      "lines_per_minute": 22.81,
+      "audio_seconds_per_second": 2.352,
+      "line_seconds_mean": 5.12,
+      "load_seconds": [
+        18.92,
+        18.8
+      ],
+      "warmup_seconds": [
+        4.55,
+        4.3
+      ],
+      "gpu_sm": {
+        "avg": 93.4,
+        "p95": 100.0,
+        "samples": 160
+      },
+      "gpu_memory_mb": {
+        "peak": 11064.0,
+        "avg": 10383
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-chatterbox/e1",
+      "wer_mean": 0.121,
+      "wer_over_0_3": 4,
+      "seconds_per_char": 0.0791
+    },
+    {
+      "experiment": "E2 3 processes",
+      "processes": 3,
+      "threads": 1,
+      "compile": true,
+      "lines": 61,
+      "failed": 0,
+      "errors": [],
+      "wall_seconds": 137.98,
+      "lines_per_minute": 26.53,
+      "audio_seconds_per_second": 2.89,
+      "line_seconds_mean": 6.54,
+      "load_seconds": [
+        19.57,
+        18.66,
+        19.44
+      ],
+      "warmup_seconds": [
+        4.82,
+        4.64,
+        4.64
+      ],
+      "gpu_sm": {
+        "avg": 96.6,
+        "p95": 100.0,
+        "samples": 137
+      },
+      "gpu_memory_mb": {
+        "peak": 15708.0,
+        "avg": 14722
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-chatterbox/e2",
+      "wer_mean": 0.113,
+      "wer_over_0_3": 3,
+      "seconds_per_char": 0.084
+    },
+    {
+      "experiment": "E3 2 threads",
+      "processes": 1,
+      "threads": 2,
+      "compile": true,
+      "lines": 61,
+      "failed": 59,
+      "errors": [
+        "RuntimeError: Sizes of tensors must match except in dimension 0. Expected size 54 but got size 49 for tensor number 1 in the list.",
+        "RuntimeError: Sizes of tensors must match except in dimension 0. Expected size 65 but got size 49 for tensor number 1 in the list.",
+        "RuntimeError: Sizes of tensors must match except in dimension 0. Expected size 69 but got size 45 for tensor number 1 in the list."
+      ],
+      "wall_seconds": 35.94,
+      "lines_per_minute": 3.34,
+      "audio_seconds_per_second": 0.175,
+      "line_seconds_mean": 3.03,
+      "load_seconds": [
+        17.99
+      ],
+      "warmup_seconds": [
+        4.31
+      ],
+      "gpu_sm": {
+        "avg": 37.6,
+        "p95": 72.0,
+        "samples": 37
+      },
+      "gpu_memory_mb": {
+        "peak": 6007.0,
+        "avg": 5651
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-chatterbox/e3",
+      "wer_mean": 0.542,
+      "wer_over_0_3": 1,
+      "seconds_per_char": 0.0375
+    },
+    {
+      "experiment": "E3 3 threads",
+      "processes": 1,
+      "threads": 3,
+      "compile": true,
+      "lines": 61,
+      "failed": 60,
+      "errors": [
+        "RuntimeError: Calculated padded input size per channel: (2). Kernel size: (3). Kernel size can't be greater than actual input size",
+        "RuntimeError: Sizes of tensors must match except in dimension 0. Expected size 155 but got size 148 for tensor number 1 in the list.",
+        "RuntimeError: Sizes of tensors must match except in dimension 0. Expected size 61 but got size 39 for tensor number 1 in the list."
+      ],
+      "wall_seconds": 27.76,
+      "lines_per_minute": 2.16,
+      "audio_seconds_per_second": 0.229,
+      "line_seconds_mean": 5.2,
+      "load_seconds": [
+        18.45
+      ],
+      "warmup_seconds": [
+        5.21
+      ],
+      "gpu_sm": {
+        "avg": 35.4,
+        "p95": 60.0,
+        "samples": 28
+      },
+      "gpu_memory_mb": {
+        "peak": 6167.0,
+        "avg": 6005
+      },
+      "out": "/root/Voxa/benchmarks/work/engines-chatterbox/e4",
+      "wer_mean": 0.25,
+      "wer_over_0_3": 0,
+      "seconds_per_char": 0.0757
+    }
+  ]
+}
