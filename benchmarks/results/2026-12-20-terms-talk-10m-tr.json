@@ -1,0 +1,346 @@
+{
+  "video": "talk-10m",
+  "lang": "tr",
+  "translator": "openai",
+  "asr": {
+    "rate": 0.8515,
+    "said": 101,
+    "heard": 86,
+    "missed": [
+      "Blender",
+      "DeepL",
+      "Ollama",
+      "PyTorch",
+      "Voxa"
+    ],
+    "terms": {
+      "Voxa": {
+        "said": 14,
+        "heard": 6
+      },
+      "Whisper": {
+        "said": 12,
+        "heard": 12
+      },
+      "FFmpeg": {
+        "said": 6,
+        "heard": 6
+      },
+      "PyTorch": {
+        "said": 4,
+        "heard": 3
+      },
+      "CUDA": {
+        "said": 2,
+        "heard": 2
+      },
+      "NVIDIA": {
+        "said": 2,
+        "heard": 2
+      },
+      "GitHub": {
+        "said": 1,
+        "heard": 1
+      },
+      "Docker": {
+        "said": 2,
+        "heard": 2
+      },
+      "Kubernetes": {
+        "said": 1,
+        "heard": 1
+      },
+      "Python": {
+        "said": 3,
+        "heard": 3
+      },
+      "Linux": {
+        "said": 2,
+        "heard": 2
+      },
+      "Ubuntu": {
+        "said": 1,
+        "heard": 1
+      },
+      "Windows": {
+        "said": 2,
+        "heard": 2
+      },
+      "macOS": {
+        "said": 1,
+        "heard": 1
+      },
+      "Chatterbox": {
+        "said": 3,
+        "heard": 3
+      },
+      "Piper": {
+        "said": 3,
+        "heard": 3
+      },
+      "Ollama": {
+        "said": 3,
+        "heard": 0
+      },
+      "Gemini": {
+        "said": 2,
+        "heard": 2
+      },
+      "OpenAI": {
+        "said": 2,
+        "heard": 2
+      },
+      "Hugging Face": {
+        "said": 2,
+        "heard": 2
+      },
+      "FastAPI": {
+        "said": 1,
+        "heard": 1
+      },
+      "JSON": {
+        "said": 2,
+        "heard": 2
+      },
+      "GPU": {
+        "said": 3,
+        "heard": 3
+      },
+      "CPU": {
+        "said": 5,
+        "heard": 5
+      },
+      "HTTP": {
+        "said": 1,
+        "heard": 1
+      },
+      "MP4": {
+        "said": 3,
+        "heard": 3
+      },
+      "YouTube": {
+        "said": 1,
+        "heard": 1
+      },
+      "Google Drive": {
+        "said": 1,
+        "heard": 1
+      },
+      "Dropbox": {
+        "said": 1,
+        "heard": 1
+      },
+      "Zoom": {
+        "said": 2,
+        "heard": 2
+      },
+      "Slack": {
+        "said": 1,
+        "heard": 1
+      },
+      "Excel": {
+        "said": 1,
+        "heard": 1
+      },
+      "Blender": {
+        "said": 1,
+        "heard": 0
+      },
+      "Audacity": {
+        "said": 1,
+        "heard": 1
+      },
+      "OBS Studio": {
+        "said": 1,
+        "heard": 1
+      },
+      "Raspberry Pi": {
+        "said": 2,
+        "heard": 2
+      },
+      "Anthropic": {
+        "said": 2,
+        "heard": 2
+      },
+      "DeepL": {
+        "said": 2,
+        "heard": 0
+      },
+      "Microsoft Edge": {
+        "said": 2,
+        "heard": 2
+      }
+    }
+  },
+  "translation": {
+    "rate": 0.9885,
+    "used": 87,
+    "kept": 86,
+    "missed": [
+      "CUDA"
+    ],
+    "terms": {
+      "Voxa": {
+        "used": 6,
+        "kept": 6
+      },
+      "Whisper": {
+        "used": 12,
+        "kept": 12
+      },
+      "FFmpeg": {
+        "used": 6,
+        "kept": 6
+      },
+      "PyTorch": {
+        "used": 3,
+        "kept": 3
+      },
+      "CUDA": {
+        "used": 2,
+        "kept": 1
+      },
+      "NVIDIA": {
+        "used": 2,
+        "kept": 2
+      },
+      "GitHub": {
+        "used": 1,
+        "kept": 1
+      },
+      "Docker": {
+        "used": 2,
+        "kept": 2
+      },
+      "Kubernetes": {
+        "used": 1,
+        "kept": 1
+      },
+      "Python": {
+        "used": 3,
+        "kept": 3
+      },
+      "Linux": {
+        "used": 2,
+        "kept": 2
+      },
+      "Ubuntu": {
+        "used": 1,
+        "kept": 1
+      },
+      "Windows": {
+        "used": 2,
+        "kept": 2
+      },
+      "macOS": {
+        "used": 1,
+        "kept": 1
+      },
+      "Chatterbox": {
+        "used": 3,
+        "kept": 3
+      },
+      "Piper": {
+        "used": 3,
+        "kept": 3
+      },
+      "Gemini": {
+        "used": 2,
+        "kept": 2
+      },
+      "OpenAI": {
+        "used": 2,
+        "kept": 2
+      },
+      "Hugging Face": {
+        "used": 2,
+        "kept": 2
+      },
+      "FastAPI": {
+        "used": 1,
+        "kept": 1
+      },
+      "JSON": {
+        "used": 2,
+        "kept": 2
+      },
+      "GPU": {
+        "used": 3,
+        "kept": 3
+      },
+      "CPU": {
+        "used": 5,
+        "kept": 5
+      },
+      "API": {
+        "used": 1,
+        "kept": 1
+      },
+      "HTTP": {
+        "used": 1,
+        "kept": 1
+      },
+      "MP4": {
+        "used": 3,
+        "kept": 3
+      },
+      "YouTube": {
+        "used": 1,
+        "kept": 1
+      },
+      "Google Drive": {
+        "used": 1,
+        "kept": 1
+      },
+      "Dropbox": {
+        "used": 1,
+        "kept": 1
+      },
+      "Zoom": {
+        "used": 2,
+        "kept": 2
+      },
+      "Slack": {
+        "used": 1,
+        "kept": 1
+      },
+      "Excel": {
+        "used": 1,
+        "kept": 1
+      },
+      "Audacity": {
+        "used": 1,
+        "kept": 1
+      },
+      "OBS Studio": {
+        "used": 1,
+        "kept": 1
+      },
+      "Raspberry Pi": {
+        "used": 2,
+        "kept": 2
+      },
+      "Anthropic": {
+        "used": 2,
+        "kept": 2
+      },
+      "Microsoft Edge": {
+        "used": 2,
+        "kept": 2
+      }
+    }
+  },
+  "made": "2026-12-20T10:20:12",
+  "machine": {
+    "os": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 256,
+    "affinity": 256,
+    "cpu_quota": 31.125,
+    "gpu": "NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB",
+    "omp_num_threads": null,
+    "voxa": "voxa 2.4.0",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  }
+}

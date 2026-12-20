@@ -616,13 +616,21 @@ ROWS = [
 ]
 
 
+def shown(value: float) -> float:
+    """A number as the report prints it: two decimals, or three significant digits below 1,
+    so a cost of 0.0151 a minute isn't printed as 0.02. Pure."""
+    return round(value, 2) if abs(value) >= 1 else float(f"{value:.3g}")
+
+
 def change(value, baseline) -> str:
-    """The value, and its change from the baseline in percent. Pure."""
+    """The value, and its change from the baseline in percent, worked out before either is
+    rounded. Pure."""
     if value is None:
         return "–"
-    text = f"{value:g}" if isinstance(value, (int, float)) else str(value)
+    text = f"{shown(value):g}" if isinstance(value, (int, float)) else str(value)
     if isinstance(value, (int, float)) and isinstance(baseline, (int, float)) and baseline:
-        text += f" ({100 * (value - baseline) / baseline:+.0f}%)"
+        percent = round(100 * (value - baseline) / baseline)
+        text += f" ({percent:+d}%)"  # an int, so under half a percent is +0%, not -0%
     return text
 
 
@@ -633,8 +641,7 @@ def cell(values: Sequence, baseline) -> str:
     if len(numbers) < 2:
         return change(numbers[0] if numbers else next((v for v in values if v is not None),
                                                       None), baseline)
-    mean = round(statistics.fmean(numbers), 2)
-    text = change(mean, baseline)
+    text = change(statistics.fmean(numbers), baseline)
     spread = (f" [{min(numbers):g}–{max(numbers):g}, n={len(numbers)}]"
               if min(numbers) != max(numbers) else f" [n={len(numbers)}]")
     return text.replace(" (", spread + " (", 1) if " (" in text else text + spread
@@ -642,7 +649,7 @@ def cell(values: Sequence, baseline) -> str:
 
 def _mean(values: Sequence):
     numbers = [v for v in values if isinstance(v, (int, float))]
-    return round(statistics.fmean(numbers), 2) if numbers else None
+    return statistics.fmean(numbers) if numbers else None
 
 
 def report(results: List[Dict]) -> str:

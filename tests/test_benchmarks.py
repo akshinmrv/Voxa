@@ -195,6 +195,17 @@ def test_cell(values, baseline, text):
     assert run.cell(values, baseline) == text
 
 
+def test_small_values_keep_their_digits_and_changes_use_unrounded_numbers():
+    # a cost of 0.015 a minute, the mean of two runs: not 0.02
+    assert run.cell([0.015, 0.0151], 0.0291) == "0.0151 [0.015–0.0151, n=2] (-48%)"
+    # the baseline is the mean of its own runs, so it shows +0% against itself
+    md = run.report([_result("B1", 0.029, "2026-12-19T11:06"),
+                     _result("B1", 0.0292, "2026-12-19T11:24")])
+    assert "| Wall time (s) | 0.0291 [0.029–0.0292, n=2] (+0%) |" in md
+    assert run.change(10.38, 10.43) == "10.38 (+0%)"  # not -0%
+    assert run.change(2.5249, 3.75) == "2.52 (-33%)"
+
+
 # ── the videos ──
 
 def test_parse_script_attaches_each_line_to_its_slide():
