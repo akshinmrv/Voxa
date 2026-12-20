@@ -488,17 +488,22 @@ class Worker:
     """An engine's worker process. The model loads once, on start(); each request() is one
     JSON line out and one back. Its stderr (library logs, progress bars) goes to log_path."""
 
-    def __init__(self, engine_id: str, log_path: Optional[Path] = None):
+    def __init__(self, engine_id: str, log_path: Optional[Path] = None,
+                 env: Optional[Dict[str, str]] = None):
         if not is_installed(engine_id):
             raise EngineError(f"{get(engine_id).label} isn't installed. Install it with: "
                               f"voxa engines install {engine_id}")
         self.engine = get(engine_id)
         self.log_path = log_path
+        self.env = env or {}          # on top of os.environ (the pool's thread budget)
         self._proc: Optional[subprocess.Popen] = None
         self._lock = threading.Lock()
 
+    def alive(self) -> bool:
+        return self._proc is not None and self._proc.poll() is None
+
     def start(self, **options) -> dict:
-        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+        env = {**os.environ, **self.env, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
         stderr = open(self.log_path, "a", encoding="utf-8") if self.log_path else subprocess.DEVNULL
         self._proc = subprocess.Popen(
             [str(env_python(self.engine.id)), str(WORKERS_DIR / self.engine.worker)],

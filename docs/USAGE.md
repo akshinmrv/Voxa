@@ -239,6 +239,12 @@ engines a run starts; any of them you set is kept. `voxa doctor` shows the quota
 it sees and the budget. `benchmarks/` compares runs on fixed test videos (see
 [benchmarks/README.md](../benchmarks/README.md)).
 
+VoxCPM2 and Chatterbox voice the next lines while Voxa checks and places the ones before.
+Under `voxa serve` their models stay loaded between dubs, and dubs running at once share
+them: one VoxCPM2 worker, and a Chatterbox worker for each dub that may run at once (up to
+three), closed after 10 minutes unused
+(`VOXA_ENGINE_IDLE`, in seconds). `VOXA_NO_ENGINE_POOL=1` gives each dub its own worker again.
+
 **Logs.** `--log-format json` writes one JSON object per line. `--verbose` adds debug output,
 including third-party libraries.
 

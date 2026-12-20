@@ -546,3 +546,86 @@ def test_chatterbox_short_lines_are_voiced(monkeypatch):
     ended = held.step(torch.zeros(1, 4))
     assert ended[0, 0] > 0 and ended[0, 1] < 0        # a last token held 200 ms ends it
     Analyzer(tokens=8).step(logits)                   # longer lines run as they did
+
+
+# ── Voicing ahead (audit F-02): the next lines are voiced while the pass works ────────────
+def _same_track(tmp_path, render_for, subs, **kw):
+    """The dub's track made with and without voicing ahead, as file names and durations."""
+    tracks = []
+    for ahead in (False, True):
+        folder = tmp_path / ("ahead" if ahead else "plain")
+        folder.mkdir()
+        n, concat = _timeline(subs, render_for(), folder, ahead=ahead, **kw)
+        tracks.append((n, [(line.split("/")[-1].split("\\")[-1],
+                            round(sf.info(line[6:-1]).duration, 3)) for line in concat]))
+    return tracks
+
+
+@needs_ffmpeg
+def test_voicing_ahead_makes_the_same_track(tmp_path):
+    lengths = [1.0, 2.6, 0.7, 1.9, 1.2]
+    subs = [_sub(i, i * 2000, i * 2000 + 1500, f"line {i} " + "x" * 10) for i in range(5)]
+
+    def render_for():
+        def render(i, text, final_file, target):
+            _write(final_file, ("tone", lengths[i]))
+            return True
+        return render
+
+    plain, ahead = _same_track(tmp_path, render_for, subs, media_ms=11000)
+    assert plain == ahead and plain[0] == 5
+
+
+@needs_ffmpeg
+def test_lines_are_voiced_in_a_thread_of_their_own_and_retakes_by_the_pass(tmp_path):
+    import threading
+    calls = []
+
+    def render(i, text, final_file, target):
+        calls.append((i, threading.current_thread().name))
+        first_take_of_1 = i == 1 and sum(1 for c in calls if c[0] == 1) == 1
+        _write(final_file, ("quiet", 1.0) if first_take_of_1 else ("tone", 1.0))
+        return True
+
+    subs = [_sub(i, i * 3000, i * 3000 + 2000, "Salam dostlar.") for i in range(3)]
+    n, _ = _timeline(subs, render, tmp_path, media_ms=10000, ahead=True)
+    assert n == 3
+    # every line's first take comes from the voicing thread, in order
+    assert [i for i, name in calls if name.endswith("-ahead")] == [0, 1, 2]
+    # line 1's silent take fails its check, and the pass voices it again itself
+    assert [i for i, name in calls if not name.endswith("-ahead")] == [1]
+
+
+@needs_ffmpeg
+def test_a_clip_voiced_ahead_is_cut_like_a_new_take_and_one_from_an_earlier_run_is_not(
+        tmp_path, monkeypatch):
+    cut = []
+    monkeypatch.setattr(voxa, "_cut_trailing_speech",
+                        lambda path, text, asr, lang, i: cut.append(i) or False)
+    monkeypatch.setattr(voxa, "_get_trail_asr", lambda model: object())
+    _write(tmp_path / "t_fin_0.wav", ("tone", 1.0))          # left by an earlier run
+
+    def render(i, text, final_file, target):
+        _write(final_file, ("tone", 1.0))
+        return True
+
+    subs = [_sub(i, i * 3000, i * 3000 + 2000, "Salam dostlar.") for i in range(3)]
+    n, _ = _timeline(subs, render, tmp_path, media_ms=10000, ahead=True, check_run_on=True)
+    assert n == 3 and cut == [1, 2]
+
+
+def test_voicing_ahead_stops_when_the_run_gives_up(tmp_path):
+    import threading
+    calls = []
+
+    def render(i, text, final_file, target):
+        calls.append(i)
+        return False
+
+    subs = [_sub(i, i * 3000, i * 3000 + 2000, "Salam dostlar.") for i in range(40)]
+    with pytest.raises(voxa.TTSError):
+        _timeline(subs, render, tmp_path, media_ms=130000, ahead=True)
+    assert not any(t.name == "test-ahead" for t in threading.enumerate())
+    # the pass takes RENDER_ATTEMPTS of GIVE_UP_AFTER lines; the thread, at most as many lines
+    tries = voxa.GIVE_UP_AFTER * voxa.RENDER_ATTEMPTS
+    assert tries <= len(calls) <= tries + voxa.GIVE_UP_AFTER

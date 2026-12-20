@@ -811,6 +811,9 @@ async def _run_steps(job: Job) -> None:
                # So each dub takes its share of the cores, not all of them (voxa's
                # thread_budget), when Settings let several run at once.
                "VOXA_PARALLEL_JOBS": str(max_concurrent_jobs(current_settings))}
+        if ENGINE_POOL_ENDPOINT:
+            # VoxCPM2 and Chatterbox stay loaded in the server between dubs (audit F-03).
+            env["VOXA_ENGINE_POOL"] = ENGINE_POOL_ENDPOINT
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -2754,6 +2757,35 @@ def _open_when_ready(url: str, token: Optional[str] = None, timeout: float = 30.
 # CLI entry (called by `voxa serve` and `voxa studio` in voxa.cli)
 # --------------------------------------------------------------------------- #
 
+# The server's engine workers (voxa_engines.pool), started by run_from_cli; None in tests and
+# with VOXA_NO_ENGINE_POOL set, when each dub starts its own as the CLI does.
+ENGINE_POOL = None
+ENGINE_POOL_ENDPOINT: Optional[str] = None
+
+
+def start_engine_pool() -> Optional[str]:
+    """Start the engine pool for this server's dubs, unless VOXA_NO_ENGINE_POOL says not to.
+    Its workers get a dub's share of the CPUs, as a dub's own workers would, unless the
+    thread count was set by hand (OMP_NUM_THREADS), which they inherit."""
+    global ENGINE_POOL, ENGINE_POOL_ENDPOINT
+    if os.environ.get("VOXA_NO_ENGINE_POOL"):
+        return None
+    from voxa_engines.pool import EnginePool
+    threads = str(max(1, voxa.effective_cpus() // max_concurrent_jobs()))
+    env = {} if os.environ.get("OMP_NUM_THREADS") else {name: threads
+                                                        for name in voxa.THREAD_ENV}
+    ENGINE_POOL = EnginePool(WORKSPACE / "engines", env=env, dubs_at_once=max_concurrent_jobs)
+    ENGINE_POOL_ENDPOINT = ENGINE_POOL.start()
+    return ENGINE_POOL_ENDPOINT
+
+
+def stop_engine_pool() -> None:
+    global ENGINE_POOL, ENGINE_POOL_ENDPOINT
+    if ENGINE_POOL is not None:
+        ENGINE_POOL.close()
+    ENGINE_POOL, ENGINE_POOL_ENDPOINT = None, None
+
+
 def run_from_cli(argv: List[str], prog: str = "voxa serve") -> int:
     parser = argparse.ArgumentParser(
         prog=prog,
@@ -2835,5 +2867,9 @@ def run_from_cli(argv: List[str], prog: str = "voxa serve") -> int:
               "   at this address, or build it into the package with: npm run build:console")
     # uvicorn's logging setup keeps a logger's filters, so this one outlasts it.
     logging.getLogger("uvicorn.access").addFilter(HideToken())
-    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    start_engine_pool()
+    try:
+        uvicorn.run(app, host=args.host, port=args.port, log_level="info")
+    finally:
+        stop_engine_pool()
     return 0

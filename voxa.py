@@ -4344,6 +4344,70 @@ async def _prerender_parallel(subs, *, render, text_of, prefix, work_dir, min_by
         pbar.close()
 
 
+class _VoiceAhead:
+    """Voices a cloning engine's lines in a thread of its own, one after another, while
+    synthesize_timeline's pass checks and places the lines before them (audit F-02). The
+    engine is one model on one GPU, and keeping it busy line after line is the fastest way to
+    use it: on an A100, two VoxCPM2 processes voiced fewer lines a minute than one, and two
+    threads sharing a model garbled the speech (benchmarks/results/2026-12-20-engines-*.json).
+    What goes is the time the model sat idle while the pass checked, cut and placed a clip.
+
+    The pass waits for line i, then takes its clip as it would one from an earlier run, and
+    still checks it, voices it again when it fails, shortens it and places it, in order; a
+    take it asks for goes to the same engine, which answers one request at a time."""
+
+    def __init__(self, subs, *, render, text_of, prefix, work_dir, min_bytes, media_ms,
+                 engine):
+        self._subs, self._render, self._text_of = subs, render, text_of
+        self._prefix, self._work_dir, self._min_bytes = prefix, work_dir, min_bytes
+        self._media_ms, self._engine = media_ms, engine
+        self._ready = [threading.Event() for _ in subs]
+        self._made: set = set()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name=f"{engine}-ahead", daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        failed = 0
+        try:
+            for i, sub in enumerate(self._subs):
+                # Nothing voiced and line after line failing is the engine: the pass, which
+                # tries each line again, says so (GIVE_UP_AFTER); this thread stops asking.
+                if self._stop.is_set() or (not self._made and failed >= GIVE_UP_AFTER):
+                    break
+                text = self._text_of(sub)
+                final_file = self._work_dir / f"{self._prefix}_fin_{i}.wav"
+                if text and not _has_content(final_file, self._min_bytes):
+                    onset = _sub_start_ms(sub)
+                    nxt = (_sub_start_ms(self._subs[i + 1]) if i + 1 < len(self._subs)
+                           else self._media_ms)
+                    target = _dub_target_ms(_sub_end_ms(sub) - onset, onset, nxt) / 1000.0
+                    try:
+                        if (self._render(i, text, final_file, target)
+                                and _has_content(final_file, self._min_bytes)):
+                            self._made.add(i)
+                        else:
+                            failed += 1
+                    except Exception as e:
+                        failed += 1
+                        _LOG.warning(f"{self._engine} segment {i}: {e}")
+                self._ready[i].set()
+        finally:
+            for ready in self._ready:
+                ready.set()
+
+    async def wait(self, i: int) -> bool:
+        """Until line i has been voiced (or the thread has stopped); whether this thread
+        made its clip, so the pass gives it the checks a new take gets."""
+        if not self._ready[i].is_set():
+            await asyncio.to_thread(self._ready[i].wait)
+        return i in self._made
+
+    def close(self) -> None:
+        self._stop.set()
+        self._thread.join()
+
+
 RENDER_ATTEMPTS = 3      # takes of one line before the run gives up on it, the first included
 GIVE_UP_AFTER = 3        # lines failed with none voiced yet: the engine is down, stop there
 SHORTEN_ATTEMPTS = 2     # shorter wordings asked for, per line that doesn't fit
@@ -4381,7 +4445,7 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
                               asr_model=None, gate_lang=None, on_ready=None,
                               media_ms: Optional[float] = None,
                               concurrency: int = 1, enable_stretch: bool = True,
-                              check_run_on: bool = False) -> int:
+                              check_run_on: bool = False, ahead: bool = False) -> int:
     """Drive one TTS engine across the subtitle timeline (Template Method).
 
     Every engine shares this loop, and so the same standard: each clip is checked before it is
@@ -4397,7 +4461,8 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
     the line's clip at its natural tempo (_prepare_clip). `on_ready(i, text, final_file,
     target_duration) -> Optional[Dict]` runs after a clip passes its check and before
     placement (XTTS re-rolls a take the quality gate flags there), returning a gate score if
-    it computed one. Returns the number of lines placed.
+    it computed one. Returns the number of lines placed. With `ahead` (the cloning engines,
+    whose render is sync), _VoiceAhead voices the next lines while this pass works.
     """
     # Phase A (opt-in): pre-synthesise every line concurrently. The pass below finds the
     # clips on disk, checks them like any other and places them in order, so only the
@@ -4431,12 +4496,17 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
             _safe_unlink(path)
 
     async def _voice(i: int, text: str, final_file: Path, target_duration: float,
-                     reuse: bool) -> Optional[str]:
+                     reuse: bool, fresh: bool = False) -> Optional[str]:
         """Make line i's clip (or take the one on disk, when reuse) and check it; on a failed
-        check, voice it again. Returns None once a take passes, else what was wrong."""
+        check, voice it again. Returns None once a take passes, else what was wrong. A clip
+        on disk that _VoiceAhead has just made (fresh) is cut like a new take."""
         problem = None
         for attempt in range(RENDER_ATTEMPTS):
-            if not (reuse and _has_content(final_file, min_bytes)):
+            if reuse and fresh and run_on_asr is not None and _has_content(final_file,
+                                                                              min_bytes):
+                await asyncio.to_thread(_cut_trailing_speech, final_file, text,
+                                        run_on_asr, gate_lang, i)
+            elif not (reuse and _has_content(final_file, min_bytes)):
                 try:
                     ok = await _maybe_await(render(i, text, final_file, target_duration))
                 except Exception as e:
@@ -4459,97 +4529,109 @@ async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: in
             reuse = False
         return problem
 
-    for i, sub in enumerate(tqdm(subs, desc=desc, unit=unit)):
-        onset = _sub_start_ms(sub)
-        end_ms = _sub_end_ms(sub)
-        text = text_of(sub)
-        if not text:
-            continue
-        next_onset = _sub_start_ms(subs[i + 1]) if i + 1 < len(subs) else None
-        target_next = next_onset if next_onset is not None else media_ms
-        target_duration = _dub_target_ms(end_ms - onset, onset, target_next) / 1000.0
-        final_file = work_dir / f"{prefix}_fin_{i}.wav"
+    voicer = (_VoiceAhead(subs, render=render, text_of=text_of, prefix=prefix,
+                          work_dir=work_dir, min_bytes=min_bytes, media_ms=media_ms,
+                          engine=engine) if ahead and subs else None)
+    try:
+        for i, sub in enumerate(tqdm(subs, desc=desc, unit=unit)):
+            onset = _sub_start_ms(sub)
+            end_ms = _sub_end_ms(sub)
+            text = text_of(sub)
+            if not text:
+                continue
+            next_onset = _sub_start_ms(subs[i + 1]) if i + 1 < len(subs) else None
+            target_next = next_onset if next_onset is not None else media_ms
+            target_duration = _dub_target_ms(end_ms - onset, onset, target_next) / 1000.0
+            final_file = work_dir / f"{prefix}_fin_{i}.wav"
 
-        problem = await _voice(i, text, final_file, target_duration, reuse=True)
-        if problem:
-            failed.append((i, problem, text))
-            # Nothing voiced and line after line failing is the engine, not the lines (a
-            # refused key, Edge's 403): trying each remaining line three times only delays
-            # the error.
-            if generated == 0 and len(failed) >= GIVE_UP_AFTER:
-                gave_up = True
-                break
-            continue
-        gate_score = on_ready(i, text, final_file, target_duration) if on_ready else None
+            fresh = await voicer.wait(i) if voicer is not None else False
+            problem = await _voice(i, text, final_file, target_duration, reuse=True,
+                                   fresh=fresh)
+            if problem:
+                failed.append((i, problem, text))
+                # Nothing voiced and line after line failing is the engine, not the lines (a
+                # refused key, Edge's 403): trying each remaining line three times only delays
+                # the error.
+                if generated == 0 and len(failed) >= GIVE_UP_AFTER:
+                    gave_up = True
+                    break
+                continue
+            gate_score = on_ready(i, text, final_file, target_duration) if on_ready else None
 
-        clip_ms = _clip_ms(final_file)
-        plan = _plan_line(clip_ms, onset, prev_end, next_onset, media_ms, max_speedup)
+            clip_ms = _clip_ms(final_file)
+            plan = _plan_line(clip_ms, onset, prev_end, next_onset, media_ms, max_speedup)
 
-        # Too long to fit at a natural pace: the translator says it in fewer words, and that
-        # is voiced. The take that was there is kept unless the new one is shorter.
-        said = sub.text
-        attempts = 0
-        while (_TIMING.shorten and _worth_shortening(clip_ms, plan)
-               and attempts < SHORTEN_ATTEMPTS):
-            attempts += 1
-            max_chars = min(len(said) - 1, int(len(said) * NATURAL_SPEEDUP / plan.needed * 0.95))
-            if max_chars < 1:
-                break
-            try:
-                shorter = await asyncio.to_thread(_TIMING.shorten, said, max_chars)
-            except Exception as e:
-                _LOG.warning(f"⚠️  segment {i}: couldn't get a shorter wording ({e})")
-                break
-            new_text = text_of(_with_text(sub, shorter)) if shorter else ""
-            if not new_text or len(new_text) >= len(text):
-                break
-            kept = work_dir / f"{prefix}_keep_{i}.wav"
-            shutil.copyfile(str(final_file), str(kept))
-            _drop(i)
-            if (await _voice(i, new_text, final_file, target_duration, reuse=False) is None
-                    and _clip_ms(final_file) < clip_ms):
-                _safe_unlink(kept)
-                _LOG.info(f"📝 segment {i}: {clip_ms / 1000:.1f}s of speech for "
-                          f"{(plan.end_ms - plan.start_ms) / 1000:.1f}s; said shorter "
-                          f"({len(said)} → {len(shorter)} characters): {shorter}")
-                said, text = shorter, new_text
-                _TIMING.shortened[i] = shorter
-                clip_ms = _clip_ms(final_file)
-                plan = _plan_line(clip_ms, onset, prev_end, next_onset, media_ms, max_speedup)
-                gate_score = None
-            else:
-                # Back to the take that was there. What the new wording left behind goes too
-                # (Edge's mp3 of it), or a later run would take it for this line's.
+            # Too long to fit at a natural pace: the translator says it in fewer words, and that
+            # is voiced. The take that was there is kept unless the new one is shorter.
+            said = sub.text
+            attempts = 0
+            while (_TIMING.shorten and _worth_shortening(clip_ms, plan)
+                   and attempts < SHORTEN_ATTEMPTS):
+                attempts += 1
+                max_chars = min(len(said) - 1,
+                                int(len(said) * NATURAL_SPEEDUP / plan.needed * 0.95))
+                if max_chars < 1:
+                    break
+                try:
+                    shorter = await asyncio.to_thread(_TIMING.shorten, said, max_chars)
+                except Exception as e:
+                    _LOG.warning(f"⚠️  segment {i}: couldn't get a shorter wording ({e})")
+                    break
+                new_text = text_of(_with_text(sub, shorter)) if shorter else ""
+                if not new_text or len(new_text) >= len(text):
+                    break
+                kept = work_dir / f"{prefix}_keep_{i}.wav"
+                shutil.copyfile(str(final_file), str(kept))
                 _drop(i)
-                shutil.move(str(kept), str(final_file))
-                break
+                if (await _voice(i, new_text, final_file, target_duration, reuse=False) is None
+                        and _clip_ms(final_file) < clip_ms):
+                    _safe_unlink(kept)
+                    _LOG.info(f"📝 segment {i}: {clip_ms / 1000:.1f}s of speech for "
+                              f"{(plan.end_ms - plan.start_ms) / 1000:.1f}s; said shorter "
+                              f"({len(said)} → {len(shorter)} characters): {shorter}")
+                    said, text = shorter, new_text
+                    _TIMING.shortened[i] = shorter
+                    clip_ms = _clip_ms(final_file)
+                    plan = _plan_line(clip_ms, onset, prev_end, next_onset, media_ms, max_speedup)
+                    gate_score = None
+                else:
+                    # Back to the take that was there. What the new wording left behind goes too
+                    # (Edge's mp3 of it), or a later run would take it for this line's.
+                    _drop(i)
+                    shutil.move(str(kept), str(final_file))
+                    break
 
-        if quality_gate:
-            scores.append(gate_score if gate_score is not None
-                          else score_speech(str(final_file), text, asr_model=asr_model,
-                                            lang=gate_lang))
+            if quality_gate:
+                scores.append(gate_score if gate_score is not None
+                              else score_speech(str(final_file), text, asr_model=asr_model,
+                                                lang=gate_lang))
 
-        # ── Silence up to the clip's start, then the clip at its tempo ──
-        gap = plan.start_ms - timeline_ms
-        if gap >= 1.0:
-            sil_file = work_dir / f"{prefix}_sil_{i}.wav"
-            if create_silence_wav(gap / 1000.0, str(sil_file), sample_rate) and sil_file.exists():
-                concat_list.append(f"file '{sil_file}'")
-                temp_files.append(str(sil_file))
-                timeline_ms += _clip_ms(sil_file)
-        placed = work_dir / f"{prefix}_put_{i}.wav"
-        _play_at(final_file, placed, plan.speed, sample_rate)
-        concat_list.append(f"file '{placed}'")
-        temp_files.append(str(placed))
-        max_lag = max(max_lag, timeline_ms - onset)
-        lags.append(timeline_ms - onset)
-        timeline_ms += _clip_ms(placed)
-        prev_end = timeline_ms
-        generated += 1
-        if plan.speed > NATURAL_SPEEDUP + 1e-6:
-            faster.append(plan.speed)
-        if plan.overrun_ms > 0:
-            late.append((i, plan.overrun_ms))
+            # ── Silence up to the clip's start, then the clip at its tempo ──
+            gap = plan.start_ms - timeline_ms
+            if gap >= 1.0:
+                sil_file = work_dir / f"{prefix}_sil_{i}.wav"
+                if (create_silence_wav(gap / 1000.0, str(sil_file), sample_rate)
+                        and sil_file.exists()):
+                    concat_list.append(f"file '{sil_file}'")
+                    temp_files.append(str(sil_file))
+                    timeline_ms += _clip_ms(sil_file)
+            placed = work_dir / f"{prefix}_put_{i}.wav"
+            _play_at(final_file, placed, plan.speed, sample_rate)
+            concat_list.append(f"file '{placed}'")
+            temp_files.append(str(placed))
+            max_lag = max(max_lag, timeline_ms - onset)
+            lags.append(timeline_ms - onset)
+            timeline_ms += _clip_ms(placed)
+            prev_end = timeline_ms
+            generated += 1
+            if plan.speed > NATURAL_SPEEDUP + 1e-6:
+                faster.append(plan.speed)
+            if plan.overrun_ms > 0:
+                late.append((i, plan.overrun_ms))
+
+    finally:
+        if voicer is not None:
+            voicer.close()
 
     if failed:
         shown = "; ".join(f'line {i + 1} "{t[:40]}" ({why})' for i, why, t in failed[:5])
@@ -5445,8 +5527,22 @@ def engine_device(args, runs_on_mps: bool) -> Optional[str]:
 
 def start_worker(engine_id: str, log_path: Path, device: Optional[str], logger):
     """Start an engine's worker on `device` (None: it picks) and return it with what it said;
-    on Apple's GPU, if the model won't load there, again on the CPU."""
+    on Apple's GPU, if the model won't load there, again on the CPU. A dub `voxa serve` runs
+    uses the server's worker instead (voxa_engines.pool, audit F-03), loaded once for all its
+    dubs; if the pool doesn't answer, it starts its own."""
     import voxa_engines
+    endpoint = os.environ.get("VOXA_ENGINE_POOL")
+    if endpoint and engine_id in ("voxcpm", "chatterbox"):
+        from voxa_engines.pool import PoolWorker
+        pooled = PoolWorker(engine_id, endpoint, log_path=log_path)
+        logger.info(f"♻️  Using the console's {voxa_engines.get(engine_id).label} worker, which "
+                    f"stays loaded between dubs (the first loads it, and its first run "
+                    f"downloads the model)")
+        try:
+            return pooled, pooled.start(**({"device": device} if device else {}))
+        except voxa_engines.EngineError as e:
+            logger.warning(f"⚠️  The console's engine pool didn't answer ({str(e)[:160]}); "
+                           f"starting a worker for this dub")
     worker = voxa_engines.Worker(engine_id, log_path=log_path)
     try:
         return worker, worker.start(**({"device": device} if device else {}))
@@ -5648,7 +5744,8 @@ async def generate_chatterbox(subs, speaker_wav: str, lang_code: str, concat_lis
     at Chatterbox's default cfg_weight the dub would keep that language's accent, so it is
     set to 0, as Chatterbox's README advises for cloning across languages."""
     import voxa_engines
-    _LOG.info("🔄 Loading Chatterbox (its first run downloads the model)...")
+    if not os.environ.get("VOXA_ENGINE_POOL"):     # start_worker says when it's shared
+        _LOG.info("🔄 Loading Chatterbox (its first run downloads the model)...")
     try:
         worker, info = await asyncio.to_thread(
             start_worker, "chatterbox", work_dir / "chatterbox_worker.log", device, _LOG)
@@ -5680,7 +5777,8 @@ async def generate_chatterbox(subs, speaker_wav: str, lang_code: str, concat_lis
             render=_render, text_of=lambda s: normalize_tts_text(s.text),
             desc="Chatterbox", unit="phrase",
             quality_gate=quality_gate, asr_model=asr_model, gate_lang=lang_code,
-            media_ms=media_ms, enable_stretch=enable_stretch, check_run_on=True)
+            media_ms=media_ms, enable_stretch=enable_stretch, check_run_on=True,
+            ahead=True)
     finally:
         worker.close()
 
@@ -5721,7 +5819,8 @@ async def generate_voxcpm(subs, speaker_wav: str, lang_code: str, concat_list: l
     """Cloned speech with VoxCPM2, made by its worker in the engine's own environment. It
     reads the language from the text, so `lang_code` is for the quality gate only."""
     import voxa_engines
-    _LOG.info("🔄 Loading VoxCPM2 (its first run downloads the model, about 5 GB)...")
+    if not os.environ.get("VOXA_ENGINE_POOL"):     # start_worker says when it's shared
+        _LOG.info("🔄 Loading VoxCPM2 (its first run downloads the model, about 5 GB)...")
     try:
         worker, info = await asyncio.to_thread(
             start_worker, "voxcpm", work_dir / "voxcpm_worker.log", device, _LOG)
@@ -5759,7 +5858,8 @@ async def generate_voxcpm(subs, speaker_wav: str, lang_code: str, concat_list: l
             render=_render, text_of=lambda s: normalize_tts_text(s.text),
             desc="VoxCPM2", unit="phrase",
             quality_gate=quality_gate, asr_model=asr_model, gate_lang=lang_code,
-            media_ms=media_ms, enable_stretch=enable_stretch, check_run_on=True)
+            media_ms=media_ms, enable_stretch=enable_stretch, check_run_on=True,
+            ahead=True)
     finally:
         worker.close()
 

@@ -44,7 +44,8 @@ you make them again with `python benchmarks/make_media.py`, `manifest.json` is r
 | B1 | one dub |
 | B2 | three dubs at once, each using every core (`--threads <all cores>`), as Voxa did before its thread budget |
 | B3 | three dubs at once, each with its share of the CPUs it can use (`VOXA_PARALLEL_JOBS=3`, the thread budget; since audit phase 1 the CPUs are the container's quota) |
-| B4 | B3 with a shared model pool and batched synthesis. Not built yet (audit phase 3), so `run.py` refuses it |
+| B4 | B3 with one shared pool of engine workers, as `voxa serve` keeps it (audit phase 3). No batched synthesis: neither VoxCPM2 nor Chatterbox takes a batch |
+| B5 | One dub, then another, with one shared pool: the second finds the model loaded |
 
 A dub starts in a new folder with a fresh copy of the video, so nothing is resumed. The
 quality gate is on by default, so the flag count can be compared (`--no-gate` turns it off).

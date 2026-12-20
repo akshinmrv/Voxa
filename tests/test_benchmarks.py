@@ -137,9 +137,16 @@ def test_combine_averages_dubs_and_keeps_the_worst_drift():
     assert got["peak_vram_mb"] is None and got["threads_per_dub"] == [4]
 
 
-def test_b4_is_refused_without_running(capsys):
-    assert run.main(["run", "--scenario", "B4", "--video", "x", "--lang", "de"]) == 2
+def test_a_scenario_not_built_yet_is_refused_without_running(capsys, monkeypatch):
+    monkeypatch.setitem(run.SCENARIOS, "B9", {"jobs": 1, "share": True, "unavailable": True,
+                                              "about": "later"})
+    assert run.main(["run", "--scenario", "B9", "--video", "x", "--lang", "de"]) == 2
     assert "isn't built yet" in capsys.readouterr().out
+
+
+def test_b4_and_b5_run_their_dubs_with_the_engine_pool():
+    assert run.SCENARIOS["B4"]["pool"] and run.SCENARIOS["B4"]["jobs"] == 3
+    assert run.SCENARIOS["B5"]["one_after_another"] and run.SCENARIOS["B5"]["jobs"] == 2
 
 
 def test_change_shows_percent_against_the_baseline():

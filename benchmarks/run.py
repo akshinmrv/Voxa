@@ -51,8 +51,13 @@ SCENARIOS = {
            "about": "three dubs at once, each using every core"},
     "B3": {"jobs": 3, "share": True,
            "about": "three dubs at once, each with its share of the cores"},
-    "B4": {"jobs": 3, "share": True, "unavailable": True,
-           "about": "B3 with a shared model pool and batched synthesis (audit phase 3)"},
+    # The engine pool `voxa serve` keeps (voxa_engines.pool), run here the way the server
+    # runs it: the dubs are voxa processes told where it is. No batched synthesis: neither
+    # VoxCPM2 nor Chatterbox takes a batch (benchmarks/engine_concurrency.py).
+    "B4": {"jobs": 3, "share": True, "pool": True,
+           "about": "B3 with one shared pool of engine workers (audit phase 3)"},
+    "B5": {"jobs": 2, "share": True, "pool": True, "one_after_another": True,
+           "about": "one dub, then another, with one shared pool of engine workers"},
 }
 STAGES = ("extract_audio", "clean_audio", "transcription", "merge_sentences", "translation",
           "synthesis", "assembly")
@@ -547,23 +552,52 @@ def cmd_run(args) -> int:
         jobs.append(job)
     print("$", " ".join(commands[0]))
 
+    pool = None
+    if scenario.get("pool"):
+        sys.path.insert(0, str(ROOT))
+        from voxa_engines.pool import EnginePool
+        usable = min(cpus, int(cpu_quota() or cpus))
+        threads = str(max(1, usable // scenario["jobs"]))
+        pool = EnginePool(base / "engines", env={} if os.environ.get("OMP_NUM_THREADS") else
+                          {name: threads for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS",
+                                                      "OPENBLAS_NUM_THREADS",
+                                                      "NUMEXPR_NUM_THREADS",
+                                                      "TORCHINDUCTOR_COMPILE_THREADS")},
+                          dubs_at_once=lambda: scenario["jobs"])
+        endpoint = pool.start()
+        for env in envs:
+            env["VOXA_ENGINE_POOL"] = endpoint
+
     sampler = Sampler(args.every)
     before = read_cpu_stat()
     sampler.start(base)
     began = time.perf_counter()
-    procs = []
-    for cmd, env, job in zip(commands, envs, jobs):
-        log = open(job / "voxa.out", "w", encoding="utf-8")
-        procs.append((subprocess.Popen(cmd, cwd=job, env=env, stdout=log,
-                                       stderr=subprocess.STDOUT), log))
-    sampler.pids = [p.pid for p, _ in procs]
     codes = []
-    for proc, log in procs:
-        codes.append(proc.wait())
-        log.close()
-    wall = time.perf_counter() - began
-    sampled = sampler.stop()
-    after = read_cpu_stat()
+    try:
+        if scenario.get("one_after_another"):
+            for cmd, env, job in zip(commands, envs, jobs):
+                with open(job / "voxa.out", "w", encoding="utf-8") as log:
+                    proc = subprocess.Popen(cmd, cwd=job, env=env, stdout=log,
+                                            stderr=subprocess.STDOUT)
+                    # with a pool, the harness: the dubs and the pool's workers are its children
+                    sampler.pids = [os.getpid()] if pool else [proc.pid]
+                    codes.append(proc.wait())
+        else:
+            procs = []
+            for cmd, env, job in zip(commands, envs, jobs):
+                log = open(job / "voxa.out", "w", encoding="utf-8")
+                procs.append((subprocess.Popen(cmd, cwd=job, env=env, stdout=log,
+                                               stderr=subprocess.STDOUT), log))
+            sampler.pids = [os.getpid()] if pool else [p.pid for p, _ in procs]
+            for proc, log in procs:
+                codes.append(proc.wait())
+                log.close()
+        wall = time.perf_counter() - began
+        sampled = sampler.stop()
+        after = read_cpu_stat()
+    finally:
+        if pool is not None:
+            pool.close()
 
     per_job = [job_metrics(job, video.stem) for job in jobs]
     result = {

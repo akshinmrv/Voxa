@@ -44,6 +44,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   3-minute video in 6 s instead of 15 s and a 10-minute one in 12 to 14 s instead of 26 s,
   and heard as many of the 50 glossary names, or one more
   (`benchmarks/results/2026-12-20-f04-transcription-tr.jsonl`).
+- **`voxa serve` keeps VoxCPM2 and Chatterbox loaded between dubs** (audit F-03). The
+  server runs their workers (`voxa_engines.pool`) and its dubs use them, so a model loads once
+  and dubs running at once share it: one VoxCPM2 worker, and a Chatterbox worker for each dub
+  that may run at once, up to three. A worker that dies is started again; one unused for
+  10 minutes is closed (`VOXA_ENGINE_IDLE`); `VOXA_NO_ENGINE_POOL=1` turns it off. On an A100
+  (`benchmarks/results/2026-12-20-1*.json`), the second of two 3-minute dubs found VoxCPM2
+  loaded and voiced its lines in 59 s instead of 128 s, the whole dub taking 72 s instead of
+  146 s; three dubs at once held 9.7 GB of the GPU instead of 25 GB and took 8 to 11% less
+  time, with as many lines flagged. Three Chatterbox dubs at once took as long as before.
+- **VoxCPM2 and Chatterbox voice the next lines while Voxa checks and places the ones before**
+  (audit F-02), so the model isn't idle meanwhile. The voicing step took 8% less time with
+  VoxCPM2 and 5% less with Chatterbox. Neither model takes a batch, and several threads on one
+  model garbled the speech (`benchmarks/engine_concurrency.py`), so lines are still voiced one
+  at a time.
 
 ### Fixed
 

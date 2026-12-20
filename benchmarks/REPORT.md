@@ -2,6 +2,35 @@
 
 Made by `python benchmarks/run.py report` from `benchmarks/results/*.json`; every number is from a run. Changes are against the first scenario in each table. A column of repeated runs shows their mean, then [lowest–highest, n=runs]. See README.md for the scenarios.
 
+## talk-03m → tr, chatterbox, quality gate, `--whisper_model turbo --whisper-backend auto`
+
+CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB
+
+- NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB; Linux-6.8.0-138-generic-x86_64-with-glibc2.39; CPU quota 31.125
+
+| Metric | B1 @79308f9 | B3 @79308f9 | B1 @phase3b | B4 @phase3b | B4 @phase3b-2workers |
+|---|---|---|---|---|---|
+| Wall time (s) | 229.51 (+0%) | 295.31 (+29%) | 213.55 (-7%) | 300.09 (+31%) | 353.83 (+54%) |
+| Wall s per video minute | 74.75 (+0%) | 32.06 (-57%) | 69.55 (-7%) | 32.58 (-56%) | 38.41 (-49%) |
+| extract_audio (s, mean) | 0.22 (+0%) | 0.29 (+32%) | 0.32 (+45%) | 0.3 (+36%) | 0.27 (+23%) |
+| clean_audio (s, mean) | 0.75 (+0%) | 0.84 (+12%) | 0.81 (+8%) | 0.8 (+7%) | 0.87 (+16%) |
+| transcription (s, mean) | 11.01 (+0%) | 9.09 (-17%) | 4.82 (-56%) | 8.89 (-19%) | 8.85 (-20%) |
+| merge_sentences (s, mean) | 0.09 (+0%) | 0 (-100%) | 0 (-100%) | 0 (-100%) | 0 (-100%) |
+| translation (s, mean) | 0.02 (+0%) | 0.01 (-50%) | 0.01 (-50%) | 0.01 (-50%) | 0.01 (-50%) |
+| synthesis (s, mean) | 208.06 (+0%) | 270.78 (+30%) | 198.03 (-5%) | 268.96 (+29%) | 321.05 (+54%) |
+| assembly (s, mean) | 4.56 (+0%) | 4.6 (+1%) | 4.65 (+2%) | 4.59 (+1%) | 4.68 (+3%) |
+| Seconds per line | 6.71 (+0%) | 8.73 (+30%) | 6.39 (-5%) | 8.68 (+29%) | 10.36 (+54%) |
+| GPU sm avg (%) | 35 (+0%) | 81.5 (+133%) | 36.5 (+4%) | 79.2 (+126%) | 77.2 (+121%) |
+| GPU sm p95 (%) | 92 (+0%) | 100 (+9%) | 81 (-12%) | 99 (+8%) | 100 (+9%) |
+| CPU throttled (%) | 1.96 (+0%) | 4.03 (+106%) | 2.34 (+19%) | 4.56 (+133%) | 3.93 (+101%) |
+| Threads (max) | 354 (+0%) | 586 (+66%) | 322 (-9%) | 618 (+75%) | 574 (+62%) |
+| Peak memory (MB) | 2880.7 (+0%) | 2637.3 (-8%) | 2646.7 (-8%) | 2645.2 (-8%) | 2634.4 (-9%) |
+| GPU memory peak (MB, whole GPU) | 5887 (+0%) | 17283 (+194%) | 6129 (+4%) | 17133 (+191%) | 12616 (+114%) |
+| Quality gate flags per dub | 3 (+0%) | 1.67 (-44%) | 3 (+0%) | 0.33 (-89%) | 0.67 (-78%) |
+| Drift median (ms) | 0 | 3.67 | 11 | 1 | 0.67 |
+| Drift max (ms) | 1519 (+0%) | 631 (-58%) | 4093 (+169%) | 1674 (+10%) | 1047 (-31%) |
+| Cost per video minute | 0.0457 (+0%) | 0.0196 (-57%) | 0.0425 (-7%) | 0.0199 (-56%) | 0.0235 (-49%) |
+
 ## talk-03m → tr, voxcpm, quality gate, `--whisper_model base`
 
 CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB
@@ -41,28 +70,28 @@ CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB
 
 - NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB; Linux-6.8.0-138-generic-x86_64-with-glibc2.39; CPU quota 31.125
 
-| Metric | B1 @f04-decoded |
-|---|---|
-| Wall time (s) | 139.47 (+0%) |
-| Wall s per video minute | 45.42 (+0%) |
-| extract_audio (s, mean) | 0.23 (+0%) |
-| clean_audio (s, mean) | 0.88 (+0%) |
-| transcription (s, mean) | 5.94 (+0%) |
-| merge_sentences (s, mean) | 0 |
-| translation (s, mean) | 0.01 (+0%) |
-| synthesis (s, mean) | 124.12 (+0%) |
-| assembly (s, mean) | 3.51 (+0%) |
-| Seconds per line | 4 (+0%) |
-| GPU sm avg (%) | 40.3 (+0%) |
-| GPU sm p95 (%) | 99 (+0%) |
-| CPU throttled (%) | 1.93 (+0%) |
-| Threads (max) | 423 (+0%) |
-| Peak memory (MB) | 2645.8 (+0%) |
-| GPU memory peak (MB, whole GPU) | 8213 (+0%) |
-| Quality gate flags per dub | 1 (+0%) |
-| Drift median (ms) | 0 |
-| Drift max (ms) | 8 (+0%) |
-| Cost per video minute | 0.0278 (+0%) |
+| Metric | B1 @f04-decoded | B1 @79308f9 | B3 @79308f9 | B1 @phase3b | B4 @phase3b | B5 @phase3b |
+|---|---|---|---|---|---|---|
+| Wall time (s) | 139.47 (+0%) | 145.57 (+4%) | 276.02 (+98%) | 136.13 (-2%) | 255.34 (+83%) | 215.68 (+55%) |
+| Wall s per video minute | 45.42 (+0%) | 47.41 (+4%) | 29.97 (-34%) | 44.34 (-2%) | 27.72 (-39%) | 35.12 (-23%) |
+| extract_audio (s, mean) | 0.23 (+0%) | 0.23 (+0%) | 0.25 (+9%) | 0.28 (+22%) | 0.32 (+39%) | 0.32 (+39%) |
+| clean_audio (s, mean) | 0.88 (+0%) | 0.76 (-14%) | 0.84 (-5%) | 0.8 (-9%) | 0.9 (+2%) | 0.87 (-1%) |
+| transcription (s, mean) | 5.94 (+0%) | 8.28 (+39%) | 18.4 (+210%) | 8.68 (+46%) | 24.9 (+319%) | 7.92 (+33%) |
+| merge_sentences (s, mean) | 0 | 0 | 0 | 0 | 0 | 0 |
+| translation (s, mean) | 0.01 (+0%) | 0.01 (+0%) | 0.01 (+0%) | 0.01 (+0%) | 0.01 (+0%) | 0.01 (+0%) |
+| synthesis (s, mean) | 124.12 (+0%) | 128.33 (+3%) | 246.02 (+98%) | 118.04 (-5%) | 219.08 (+77%) | 90.55 (-27%) |
+| assembly (s, mean) | 3.51 (+0%) | 3.38 (-4%) | 3.39 (-3%) | 3.39 (-3%) | 3.43 (-2%) | 3.41 (-3%) |
+| Seconds per line | 4 (+0%) | 4.14 (+3%) | 7.94 (+99%) | 3.81 (-5%) | 7.07 (+77%) | 2.92 (-27%) |
+| GPU sm avg (%) | 40.3 (+0%) | 38.2 (-5%) | 62.3 (+55%) | 35.6 (-12%) | 59.1 (+47%) | 43.4 (+8%) |
+| GPU sm p95 (%) | 99 (+0%) | 99 (+0%) | 100 (+1%) | 99 (+0%) | 99 (+0%) | 99 (+0%) |
+| CPU throttled (%) | 1.93 (+0%) | 1.71 (-11%) | 2.5 (+30%) | 1.4 (-27%) | 2.19 (+13%) | 1.95 (+1%) |
+| Threads (max) | 423 (+0%) | 424 (+0%) | 766 (+81%) | 425 (+0%) | 603 (+43%) | 323 (-24%) |
+| Peak memory (MB) | 2645.8 (+0%) | 2638.1 (+0%) | 2622.1 (-1%) | 2635.4 (+0%) | 2615 (-1%) | 2637.7 (+0%) |
+| GPU memory peak (MB, whole GPU) | 8213 (+0%) | 8245 (+0%) | 25091 (+206%) | 8213 (+0%) | 9694 (+18%) | 9555 (+16%) |
+| Quality gate flags per dub | 1 (+0%) | 2 (+100%) | 1.33 (+33%) | 5 (+400%) | 1.33 (+33%) | 1 (+0%) |
+| Drift median (ms) | 0 | 0 | 0 | 0 | 0 | 0 |
+| Drift max (ms) | 8 (+0%) | 0 (-100%) | 370 (+4525%) | 406 (+4975%) | 389 (+4762%) | 361 (+4412%) |
+| Cost per video minute | 0.0278 (+0%) | 0.029 (+4%) | 0.0183 (-34%) | 0.0271 (-3%) | 0.0169 (-39%) | 0.0215 (-23%) |
 
 ## talk-10m → tr, voxcpm, quality gate, `--whisper_model base`
 
@@ -96,3 +125,32 @@ CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB
 | Cost per video minute | 0.0291 (+0%) | 0.0187 (-36%) | 0.016 (-45%) | 0.0196 (-33%) | 0.0151 [0.015–0.0151, n=2] (-48%) |
 
 Names (openai): heard 86/101, kept in translation 87/87
+
+## talk-10m → tr, voxcpm, quality gate, `--whisper_model turbo --whisper-backend auto`
+
+CPU: AMD EPYC 7763 64-Core Processor; GPU: NVIDIA A100-SXM4-80GB
+
+- NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB; Linux-6.8.0-138-generic-x86_64-with-glibc2.39; CPU quota 31.125
+
+| Metric | B1 @79308f9 | B3 @79308f9 | B1 @phase3b | B4 @phase3b |
+|---|---|---|---|---|
+| Wall time (s) | 295.16 (+0%) | 700.72 [674.89–726.56, n=2] (+137%) | 273.1 (-7%) | 621.48 [620.57–622.38, n=2] (+111%) |
+| Wall s per video minute | 29.43 (+0%) | 23.29 [22.43–24.15, n=2] (-21%) | 27.23 (-7%) | 20.66 [20.63–20.69, n=2] (-30%) |
+| extract_audio (s, mean) | 0.56 (+0%) | 0.67 [n=2] (+20%) | 0.67 (+20%) | 0.725 [0.65–0.8, n=2] (+29%) |
+| clean_audio (s, mean) | 2.83 (+0%) | 2.73 [2.69–2.77, n=2] (-4%) | 2.77 (-2%) | 2.65 [2.5–2.8, n=2] (-6%) |
+| transcription (s, mean) | 14.33 (+0%) | 43.22 [39.75–46.68, n=2] (+202%) | 14.47 (+1%) | 40.59 [37.5–43.69, n=2] (+183%) |
+| merge_sentences (s, mean) | 0 | 0.005 [0–0.01, n=2] | 0 | 0 [n=2] |
+| translation (s, mean) | 0.01 (+0%) | 0.01 [n=2] (+0%) | 0.01 (+0%) | 0.01 [n=2] (+0%) |
+| synthesis (s, mean) | 262.14 (+0%) | 633.98 [613.13–654.83, n=2] (+142%) | 239.86 (-8%) | 560.88 [557.05–564.7, n=2] (+114%) |
+| assembly (s, mean) | 10.42 (+0%) | 10.41 [10.34–10.49, n=2] (+0%) | 10.57 (+1%) | 10.41 [10.33–10.49, n=2] (+0%) |
+| Seconds per line | 2.32 (+0%) | 5.62 [5.43–5.8, n=2] (+142%) | 2.12 (-9%) | 4.96 [4.93–5, n=2] (+114%) |
+| GPU sm avg (%) | 53.6 (+0%) | 80.15 [80–80.3, n=2] (+50%) | 59.4 (+11%) | 78.8 [78.7–78.9, n=2] (+47%) |
+| GPU sm p95 (%) | 99 (+0%) | 100 [n=2] (+1%) | 99 (+0%) | 99.5 [99–100, n=2] (+1%) |
+| CPU throttled (%) | 1.56 (+0%) | 2.27 [2.11–2.43, n=2] (+46%) | 1.39 (-11%) | 1.56 [1.51–1.61, n=2] (+0%) |
+| Threads (max) | 424 (+0%) | 765.5 [765–766, n=2] (+81%) | 425 (+0%) | 606.5 [606–607, n=2] (+43%) |
+| Peak memory (MB) | 2877.2 (+0%) | 2821.55 [2779.5–2863.6, n=2] (-2%) | 2841.8 (-1%) | 2828.45 [2827.4–2829.5, n=2] (-2%) |
+| GPU memory peak (MB, whole GPU) | 8213 (+0%) | 25042 [25029–25055, n=2] (+205%) | 8634 (+5%) | 9809 [9736–9882, n=2] (+19%) |
+| Quality gate flags per dub | 7 (+0%) | 6.33 [5–7.67, n=2] (-10%) | 7 (+0%) | 7.17 [5.33–9, n=2] (+2%) |
+| Drift median (ms) | 0 | 0 [n=2] | 0 | 0 [n=2] |
+| Drift max (ms) | 113 (+0%) | 375.5 [370–381, n=2] (+232%) | 64 (-43%) | 364.5 [311–418, n=2] (+223%) |
+| Cost per video minute | 0.018 (+0%) | 0.0143 [0.0137–0.0148, n=2] (-21%) | 0.0166 (-8%) | 0.0126 [n=2] (-30%) |

@@ -147,6 +147,19 @@ writing its result to the path the request names), and `{"cmd": "quit"}`. Progre
 downloads or loads comes as `{"progress": x}` lines. Anything a library prints goes to stderr,
 so stdout carries only the protocol. `tests/test_engines.py` runs each worker's protocol.
 
+Under `voxa serve` the TTS workers (VoxCPM2, Chatterbox) belong to the server, not to a dub:
+`voxa_engines.pool.EnginePool` keeps one group of workers per engine and load options, and the
+dubs, which run as `voxa` processes, reach it over a socket on 127.0.0.1 with a token the
+server hands them in `VOXA_ENGINE_POOL`. `start_worker` then returns a `PoolWorker`, which has
+`Worker`'s `start()`, `request()` and `close()`. So the model loads once for all the dubs, and
+two dubs at once share one copy of it. A group has one VoxCPM2 worker, whatever the dubs,
+and one Chatterbox worker per dub the server may run at once (up to three), what one GPU did
+best in `benchmarks/engine_concurrency.py`; each worker answers one request at a time, because
+two threads sharing one model garbled both engines. A worker that
+dies fails its request (the dub voices that line again) and is started again; a group unused
+for `VOXA_ENGINE_IDLE` seconds (600) is closed. `VOXA_NO_ENGINE_POOL=1` turns it off, and a
+dub that can't reach it starts its own worker, as the CLI always does.
+
 ---
 
 ## `synthesize_timeline`: the Template Method
@@ -178,6 +191,13 @@ going after the line, with extra words or a wordless murmur after a short pause.
 transcribed with but small at least) finds where the line's last word ends, and
 `_cut_trailing_speech` cuts the clip in the pause after it. A line whose end it can't find is
 left as it is: nothing is cut on a guess.
+
+They also pass `ahead=True`: `_VoiceAhead` voices the lines one after another in a thread of
+its own while the pass checks, cuts and places the ones before them, so the model isn't idle
+while the pass works. The pass waits for each line's clip and treats it as a new take (it is
+cut, checked, voiced again on a failed check, shortened), in order, so the track is the same
+as without it. One model on one GPU is kept busy line after line; running two at once was
+slower or garbled (see above).
 
 **This is not decoration.** Each engine used to carry its own copy of the loop, and Piper's
 copy silently missed both the no-slowdown fix and the anchored-placement fix — while hiding a

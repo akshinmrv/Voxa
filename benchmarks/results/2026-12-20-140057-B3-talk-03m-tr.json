@@ -1,0 +1,238 @@
+{
+  "scenario": "B3",
+  "about": "three dubs at once, each with its share of the cores",
+  "video": {
+    "id": "talk-03m",
+    "sha256": "0f3238bd8cf33d81d8d86efe694e991b313bf18820d1328c970d3b8693877416",
+    "seconds": 184.22
+  },
+  "lang": "tr",
+  "tts": "chatterbox",
+  "quality_gate": true,
+  "translation": "given (prepare)",
+  "label": "79308f9",
+  "extra_args": [
+    "--whisper_model",
+    "turbo",
+    "--whisper-backend",
+    "auto"
+  ],
+  "exit_codes": [
+    0,
+    0,
+    0
+  ],
+  "started": "2026-12-20T14:00:57",
+  "summary": {
+    "dubs": 3,
+    "done": 3,
+    "wall_seconds": 295.31,
+    "wall_seconds_per_video_minute": 32.06,
+    "stages_mean_seconds": {
+      "extract_audio": 0.29,
+      "clean_audio": 0.84,
+      "transcription": 9.09,
+      "merge_sentences": 0.0,
+      "translation": 0.01,
+      "synthesis": 270.78,
+      "assembly": 4.6
+    },
+    "sec_per_line": 8.73,
+    "lines": 31.0,
+    "peak_memory_mb": 2637.3,
+    "peak_vram_mb": null,
+    "threads_per_dub": [
+      10
+    ],
+    "device": [
+      "cuda"
+    ],
+    "flagged_per_dub": 1.67,
+    "drift_ms": {
+      "median": 3.67,
+      "max": 631
+    },
+    "gpu_sm": {
+      "avg": 81.5,
+      "p95": 100.0,
+      "samples": 59
+    },
+    "gpu_memory_mb": {
+      "peak": 17283.0,
+      "avg": 13813
+    },
+    "threads": {
+      "max": 586,
+      "avg": 568.3
+    },
+    "cpu_throttling": {
+      "nr_throttled": 119,
+      "nr_periods": 2954,
+      "throttled_pct": 4.03
+    },
+    "cost_per_video_minute": 0.0196
+  },
+  "terms": null,
+  "dubs": [
+    {
+      "voxa": "2.4.0",
+      "status": "done",
+      "stages": {
+        "extract_audio": {
+          "seconds": 0.26
+        },
+        "clean_audio": {
+          "seconds": 0.86
+        },
+        "transcription": {
+          "seconds": 8.95
+        },
+        "merge_sentences": {
+          "seconds": 0.0
+        },
+        "translation": {
+          "seconds": 0.01,
+          "skipped": true
+        },
+        "synthesis": {
+          "seconds": 269.79
+        },
+        "assembly": {
+          "seconds": 4.7
+        }
+      },
+      "total_seconds": 284.65,
+      "media_seconds": 184.23,
+      "rtf": 1.545,
+      "peak_memory_mb": 2637.3,
+      "peak_vram_mb": null,
+      "threads": 10,
+      "device": "cuda",
+      "whisper_model": "turbo",
+      "whisper_backend": "faster",
+      "translator": "google",
+      "tts": "chatterbox",
+      "target_lang": "tr",
+      "lines": 31,
+      "sec_per_line": 8.703,
+      "drift_ms": {
+        "median": 11,
+        "max": 631
+      },
+      "flagged": 3,
+      "checked": 31,
+      "finished": "2026-12-20T14:05:45"
+    },
+    {
+      "voxa": "2.4.0",
+      "status": "done",
+      "stages": {
+        "extract_audio": {
+          "seconds": 0.31
+        },
+        "clean_audio": {
+          "seconds": 0.8
+        },
+        "transcription": {
+          "seconds": 9.25
+        },
+        "merge_sentences": {
+          "seconds": 0.0
+        },
+        "translation": {
+          "seconds": 0.01,
+          "skipped": true
+        },
+        "synthesis": {
+          "seconds": 275.0
+        },
+        "assembly": {
+          "seconds": 4.52
+        }
+      },
+      "total_seconds": 289.99,
+      "media_seconds": 184.23,
+      "rtf": 1.574,
+      "peak_memory_mb": 2611.6,
+      "peak_vram_mb": null,
+      "threads": 10,
+      "device": "cuda",
+      "whisper_model": "turbo",
+      "whisper_backend": "faster",
+      "translator": "google",
+      "tts": "chatterbox",
+      "target_lang": "tr",
+      "lines": 31,
+      "sec_per_line": 8.871,
+      "drift_ms": {
+        "median": 0,
+        "max": 414
+      },
+      "flagged": 0,
+      "checked": 31,
+      "finished": "2026-12-20T14:05:51"
+    },
+    {
+      "voxa": "2.4.0",
+      "status": "done",
+      "stages": {
+        "extract_audio": {
+          "seconds": 0.29
+        },
+        "clean_audio": {
+          "seconds": 0.85
+        },
+        "transcription": {
+          "seconds": 9.08
+        },
+        "merge_sentences": {
+          "seconds": 0.0
+        },
+        "translation": {
+          "seconds": 0.01,
+          "skipped": true
+        },
+        "synthesis": {
+          "seconds": 267.55
+        },
+        "assembly": {
+          "seconds": 4.58
+        }
+      },
+      "total_seconds": 282.44,
+      "media_seconds": 184.23,
+      "rtf": 1.533,
+      "peak_memory_mb": 2613.8,
+      "peak_vram_mb": null,
+      "threads": 10,
+      "device": "cuda",
+      "whisper_model": "turbo",
+      "whisper_backend": "faster",
+      "translator": "google",
+      "tts": "chatterbox",
+      "target_lang": "tr",
+      "lines": 31,
+      "sec_per_line": 8.631,
+      "drift_ms": {
+        "median": 0,
+        "max": 415
+      },
+      "flagged": 2,
+      "checked": 31,
+      "finished": "2026-12-20T14:05:43"
+    }
+  ],
+  "machine": {
+    "os": "Linux-6.8.0-138-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "cpus": 256,
+    "affinity": 256,
+    "cpu_quota": 31.125,
+    "gpu": "NVIDIA A100-SXM4-80GB, 595.112.07, 81920 MiB",
+    "omp_num_threads": null,
+    "voxa": "voxa 2.4.0",
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+  },
+  "work": "/root/Voxa-old/benchmarks/work/20261220-140057-B3-talk-03m-tr"
+}
