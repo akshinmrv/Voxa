@@ -176,9 +176,11 @@ newest CUDA its driver runs from `nvidia-smi`, asks uv which PyTorch the engine'
 would get with each CUDA build, newest first, and takes the first whose PyTorch runs on that
 GPU. Then it computes something on the GPU to be sure, and if that fails it installs the CPU
 build instead. The install log says what it chose and why, and the engine's card says where it
-runs. Two cases end on the CPU: Chatterbox pins PyTorch 2.6, which has nothing for RTX 50
-cards, and an old driver can leave a pinned engine no CUDA build it runs (the log then says a
-newer driver may help).
+runs. Chatterbox pins PyTorch 2.6, which has nothing for RTX 50 and other Blackwell cards.
+There the install tries a newer PyTorch (2.7 or 2.8) in its place, and keeps it only if
+Chatterbox then loads on the GPU and says a test sentence; if not, it installs the CPU build.
+`voxa doctor` and the engine's card say when it got the newer one. An old driver can leave a
+pinned engine no CUDA build it runs (the log then says a newer driver may help).
 
 On a laptop CPU, Chatterbox took 40 to 60 seconds per sentence, so a GPU matters here. Every
 clip it makes carries Resemble AI's inaudible PerTh watermark. Chatterbox sometimes keeps

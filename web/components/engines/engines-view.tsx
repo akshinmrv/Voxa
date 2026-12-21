@@ -145,7 +145,9 @@ function InstallableCard({
         <p className="flex gap-2 text-ui-small text-muted-foreground">
           <Cpu className="mt-0.5 size-4 shrink-0" aria-hidden />
           {engine.runsOn === "gpu"
-            ? t("runsOnGpu", { gpu: engine.gpu })
+            ? engine.torchOverride
+              ? t("runsOnGpuNewer", { gpu: engine.gpu, torch: engine.torchOverride })
+              : t("runsOnGpu", { gpu: engine.gpu })
             : t("runsOnCpu", { gpu: engine.gpu })}
         </p>
       )}

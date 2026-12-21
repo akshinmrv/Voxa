@@ -8263,7 +8263,17 @@ def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]
     for engine in voxa_engines.catalogue():
         name = engine["label"].split()[0]
         section = "Speech" if engine["kind"] == "tts" else "Extras"
-        if engine["installed"]:
+        if engine["installed"] and engine.get("runsOn") == "gpu" and engine.get("gpu"):
+            newer = (f" with PyTorch {engine['torchOverride']}, newer than it pins"
+                     if engine.get("torchOverride") else "")
+            add(section, name, "ok",
+                f"installed, computes on {engine['gpu']}{newer} ({engine['path']})")
+        elif engine["installed"] and engine.get("runsOn") == "cpu" and engine.get("gpu"):
+            add(section, name, "warn",
+                f"installed, but on the CPU: no PyTorch it takes runs on {engine['gpu']} "
+                f"({engine['path']})", f"voxa engines install {engine['id']}   (after a driver "
+                f"update, to try the GPU again)")
+        elif engine["installed"]:
             add(section, name, "ok", f"installed ({engine['path']})")
         else:
             add(section, name, "off", f"{engine['description'][0].lower()}"

@@ -651,6 +651,7 @@
       "installed": "Installed",
       "installFailed": "Install failed",
       "runsOnGpu": "Runs on {gpu}",
+      "runsOnGpuNewer": "Runs on {gpu}, with PyTorch {torch}: newer than the one this engine pins, which has nothing for this card.",
       "runsOnCpu": "Runs on the CPU: {gpu} can't run the PyTorch this engine needs. The install log says why.",
       "languages": "{count, plural, one {# language} other {# languages}}",
       "anyLanguage": "Any language",

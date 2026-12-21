@@ -651,6 +651,7 @@
       "installed": "Kurulu",
       "installFailed": "Kurulum başarısız",
       "runsOnGpu": "{gpu} üzerinde çalışır",
+      "runsOnGpuNewer": "{gpu} üzerinde çalışır, PyTorch {torch} ile: bu motorun sabitlediği sürümden daha yeni, çünkü o sürüm bu kartta çalışmıyor.",
       "runsOnCpu": "CPU'da çalışır: {gpu} bu motorun istediği PyTorch'u çalıştıramıyor. Nedeni kurulum günlüğünde.",
       "languages": "{count} dil",
       "anyLanguage": "Her dil",

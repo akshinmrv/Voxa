@@ -26,8 +26,9 @@ def home(tmp_path, monkeypatch):
     packages resolve to uv's own choice of PyTorch (no uv or nvidia-smi is run)."""
     monkeypatch.setenv("VOXA_ENGINES_DIR", str(tmp_path / "engines"))
     monkeypatch.setattr(ve, "nvidia_gpu", lambda: None)
-    monkeypatch.setattr(ve, "_resolve", lambda uv, python, packages, backend:
+    monkeypatch.setattr(ve, "_resolve", lambda uv, python, packages, backend, overrides=None:
                         (0, "2.6.0+cpu", []))
+    monkeypatch.delenv(ve.OVERRIDE_ENV, raising=False)
     return tmp_path / "engines"
 
 
@@ -470,9 +471,23 @@ GTX_1080 = ve.Gpu("NVIDIA GeForce GTX 1080", (6, 1), (12, 8))
 OLD_DRIVER = ve.Gpu("NVIDIA GeForce RTX 3060", (8, 6), (12, 4))
 
 
+# Chatterbox with its newer PyTorch in place of the pin (torch>=2.7,<2.9): 2.8.0 is built
+# for CUDA 12.6, 12.8 and 12.9.
+OVERRIDDEN = {"cpu": "2.8.0+cpu", "cu126": "2.8.0+cu126", "cu128": "2.8.0+cu128",
+              "cu129": "2.8.0+cu129"}
+
+
 def _resolver(engine_id):
     def resolve(backend):
         torch = RESOLVED[engine_id].get(backend)
+        return (0, torch, []) if torch else (1, None, ["× No solution found"])
+    return resolve
+
+
+def _uv_resolve(engine_id):
+    """ve._resolve as uv answers it, with the override file or without."""
+    def resolve(uv, python, packages, backend, overrides=None):
+        torch = (OVERRIDDEN if overrides else RESOLVED[engine_id]).get(backend)
         return (0, torch, []) if torch else (1, None, ["× No solution found"])
     return resolve
 
@@ -536,9 +551,9 @@ def test_an_install_on_a_gpu_uses_the_build_chosen_and_says_where_it_runs(home, 
                                                                            monkeypatch):
     monkeypatch.setattr(ve, "find_uv", lambda: "uv")
     monkeypatch.setattr(ve, "nvidia_gpu", lambda: RTX_4090)
-    monkeypatch.setattr(ve, "_resolve", lambda uv, python, packages, backend:
-                        _resolver("chatterbox")(backend))
+    monkeypatch.setattr(ve, "_resolve", _uv_resolve("chatterbox"))
     monkeypatch.setattr(ve, "gpu_works", lambda python: (True, ""))
+    monkeypatch.setattr(ve, "speaks_on_gpu", lambda engine, python: pytest.fail("override"))
     ve.install("chatterbox", log=lambda line: None)
     assert steps[1][steps[1].index("--torch-backend") + 1] == "cu126"
     status = ve.status("chatterbox")
@@ -548,13 +563,165 @@ def test_an_install_on_a_gpu_uses_the_build_chosen_and_says_where_it_runs(home, 
 def test_an_install_the_gpu_cant_run_is_made_again_for_the_cpu(home, steps, monkeypatch):
     monkeypatch.setattr(ve, "find_uv", lambda: "uv")
     monkeypatch.setattr(ve, "nvidia_gpu", lambda: RTX_4090)
-    monkeypatch.setattr(ve, "_resolve", lambda uv, python, packages, backend:
-                        _resolver("chatterbox")(backend))
+    monkeypatch.setattr(ve, "_resolve", _uv_resolve("chatterbox"))
     monkeypatch.setattr(ve, "gpu_works", lambda python: (
         False, "PyTorch 2.6.0+cu126 can't compute on it (no kernel image is available)"))
     said = []
     ve.install("chatterbox", log=said.append)
     backends = [cmd[cmd.index("--torch-backend") + 1] for cmd in steps if "--torch-backend" in cmd]
-    assert backends == ["cu126", "cpu"] and "--reinstall" in steps[-1]
+    # The pinned build, then the newer PyTorch, which can't either, then the CPU.
+    assert backends == ["cu126", "cu129", "cpu"] and "--reinstall" in steps[-1]
+    assert "--override" in steps[2]
     assert ve.status("chatterbox")["runsOn"] == "cpu"
+    assert ve.status("chatterbox")["torchOverride"] is None
     assert any("Installing the CPU build" in line for line in said)
+
+
+# ── A newer PyTorch where the pinned one can't use the GPU (audit F-09) ──
+
+def _blackwell(monkeypatch, works=(True, ""), speaks=(True, "")):
+    monkeypatch.setattr(ve, "find_uv", lambda: "uv")
+    monkeypatch.setattr(ve, "nvidia_gpu", lambda: RTX_5090)
+    monkeypatch.setattr(ve, "_resolve", _uv_resolve("chatterbox"))
+    monkeypatch.setattr(ve, "gpu_works", lambda python: works)
+    monkeypatch.setattr(ve, "speaks_on_gpu", lambda engine, python: speaks)
+
+
+def _backends(steps):
+    return [cmd[cmd.index("--torch-backend") + 1] for cmd in steps if "--torch-backend" in cmd]
+
+
+def test_on_blackwell_chatterbox_gets_a_newer_pytorch_and_the_gpu(home, steps, monkeypatch):
+    _blackwell(monkeypatch)
+    said = []
+    ve.install("chatterbox", log=said.append)
+    assert _backends(steps) == ["cu129"]                   # one install, no CPU detour
+    override = steps[1][steps[1].index("--override") + 1]
+    assert (home / "chatterbox" / "torch-override.txt").read_text() == \
+        "torch>=2.7,<2.9\ntorchaudio>=2.7,<2.9\n" and override.endswith("torch-override.txt")
+    status = ve.status("chatterbox")
+    assert status["runsOn"] == "gpu" and status["gpu"] == RTX_5090.name
+    assert status["torchOverride"] == "2.8.0+cu129"
+    assert any("computes on NVIDIA GeForce RTX 5090 with PyTorch 2.8.0+cu129" in line
+               for line in said)
+
+
+def test_a_newer_pytorch_that_cant_speak_falls_back_to_the_cpu(home, steps, monkeypatch):
+    _blackwell(monkeypatch, speaks=(False, "it couldn't say its test line (CUDA error)"))
+    said = []
+    ve.install("chatterbox", log=said.append)
+    assert _backends(steps) == ["cu129", "cpu"]
+    assert "--override" not in steps[-1]                   # back to what it pins
+    status = ve.status("chatterbox")
+    assert status["runsOn"] == "cpu" and status["torchOverride"] is None
+    assert any("couldn't say its test line" in line for line in said)
+
+
+def test_a_newer_pytorch_without_the_gpu_isnt_checked_by_speaking(home, steps, monkeypatch):
+    _blackwell(monkeypatch, works=(False, "PyTorch 2.8.0 doesn't see a CUDA GPU"),
+               speaks=(True, ""))
+    monkeypatch.setattr(ve, "speaks_on_gpu", lambda engine, python: pytest.fail("spoke"))
+    ve.install("chatterbox", log=lambda line: None)
+    assert ve.status("chatterbox")["runsOn"] == "cpu"
+
+
+def test_a_newer_pytorch_that_wont_install_falls_back_to_the_cpu(home, steps, monkeypatch):
+    _blackwell(monkeypatch)
+    ran = []
+
+    def run(cmd, log):
+        ran.append(cmd)
+        if "venv" in cmd:
+            python = ve.env_python("chatterbox")
+            python.parent.mkdir(parents=True, exist_ok=True)
+            python.write_bytes(b"")
+        elif "--override" in cmd:
+            raise ve.EngineError("`uv pip install` failed (exit code 1)")
+    monkeypatch.setattr(ve, "_run", run)
+    ve.install("chatterbox", log=lambda line: None)
+    assert _backends(ran) == ["cu129", "cpu"]
+    assert ve.status("chatterbox")["runsOn"] == "cpu"
+
+
+def test_without_a_newer_pytorch_for_the_driver_it_is_the_cpu(home, steps, monkeypatch):
+    _blackwell(monkeypatch)
+    monkeypatch.setattr(ve, "nvidia_gpu", lambda: ve.Gpu("NVIDIA GeForce RTX 5090", (12, 0),
+                                                         (12, 6)))
+    said = []
+    ve.install("chatterbox", log=said.append)
+    assert _backends(steps) == ["cpu"]                     # 2.8+cu126 has no Blackwell kernels
+    assert any("No newer PyTorch" in line for line in said)
+
+
+def test_an_engine_without_an_override_is_left_as_it_was(home, steps, monkeypatch):
+    import dataclasses
+    _blackwell(monkeypatch)
+    monkeypatch.setitem(ve.ENGINES, "chatterbox",
+                        dataclasses.replace(ve.ENGINES["chatterbox"], torch_override=()))
+    ve.install("chatterbox", log=lambda line: None)
+    assert _backends(steps) == ["cpu"] and not any("--override" in cmd for cmd in steps)
+
+
+def test_the_newer_pytorch_can_be_asked_for_on_an_older_card(home, steps, monkeypatch):
+    """VOXA_ENGINE_TORCH_OVERRIDE=1 tries it where the pinned one runs: to test it on an A100
+    before a Blackwell card is rented."""
+    _blackwell(monkeypatch)
+    monkeypatch.setattr(ve, "nvidia_gpu", lambda: RTX_4090)
+    monkeypatch.setenv(ve.OVERRIDE_ENV, "1")
+    ve.install("chatterbox", log=lambda line: None)
+    assert _backends(steps) == ["cu129"]
+    assert ve.status("chatterbox")["torchOverride"] == "2.8.0+cu129"
+
+
+def test_on_an_older_card_the_pinned_pytorch_is_kept(home, steps, monkeypatch):
+    _blackwell(monkeypatch)
+    monkeypatch.setattr(ve, "nvidia_gpu", lambda: RTX_4090)
+    ve.install("chatterbox", log=lambda line: None)
+    assert _backends(steps) == ["cu126"] and not any("--override" in cmd for cmd in steps)
+
+
+def _fake_worker(tmp_path, body):
+    worker = tmp_path / "worker.py"
+    worker.write_text("import json, sys\n" + body, encoding="utf-8")
+    return ve.Engine(id="fake", label="Fake", kind="tts", description="", licence="",
+                     commercial="yes", languages=(), cloning=False, python="3.11",
+                     packages=(), worker=str(worker), download_gb=0, homepage="",
+                     smoke={"cmd": "speak", "text": "Test.", "language": "en"})
+
+
+SPEAKS = '''
+for line in sys.stdin:
+    ask = json.loads(line)
+    if ask["cmd"] == "load":
+        print(json.dumps({"ok": True, "device": DEVICE}), flush=True)
+    elif ask["cmd"] == "speak":
+        open(ask["out"], "wb").write(b"RIFF")
+        print(json.dumps({"ok": True, "seconds": SECONDS}), flush=True)
+    else:
+        print(json.dumps({"ok": True}), flush=True)
+        break
+'''
+
+
+@pytest.mark.parametrize("device, seconds, ok, why", [
+    ("cuda", 1.8, True, ""),
+    ("cpu", 1.8, False, "loaded on cpu"),
+    ("cuda", 0.0, False, "came out empty"),
+])
+def test_the_speaking_check_runs_the_worker(tmp_path, monkeypatch, device, seconds, ok, why):
+    import sys
+    engine = _fake_worker(tmp_path, f"DEVICE = {device!r}\nSECONDS = {seconds}\n" + SPEAKS)
+    monkeypatch.setattr(ve, "WORKERS_DIR", tmp_path)
+    works, said = ve.speaks_on_gpu(engine, sys.executable, timeout=60)
+    assert works is ok and why in said
+
+
+def test_the_speaking_check_says_why_a_load_failed(tmp_path, monkeypatch):
+    import sys
+    engine = _fake_worker(tmp_path, '''
+for line in sys.stdin:
+    print(json.dumps({"ok": False, "error": "CUDA error: no kernel image"}), flush=True)
+''')
+    monkeypatch.setattr(ve, "WORKERS_DIR", tmp_path)
+    works, said = ve.speaks_on_gpu(engine, sys.executable, timeout=60)
+    assert not works and "no kernel image" in said

@@ -45,6 +45,8 @@ export type InstallableEngine = {
   installedAt?: string;
   /** Where it computes, when its install found out: "gpu" (on `gpu`) or "cpu". */
   runsOn?: "gpu" | "cpu" | null;
+  /** The newer PyTorch it got in place of the one it pins (an RTX 50 card), if it did. */
+  torchOverride?: string | null;
   gpu?: string | null;
   path: string;
   install: EngineInstall;

@@ -55,6 +55,10 @@ class Engine:
     download_gb: float              # roughly what an install downloads: packages, then weights
     homepage: str
     notice: str = ""                # what else to know before using it
+    # A newer PyTorch to try, as uv overrides, where the one its packages pin has no kernels
+    # for the GPU (Blackwell), and the request that proves it speaks there once installed.
+    torch_override: Tuple[str, ...] = ()
+    smoke: Optional[Dict[str, object]] = None
 
 
 ENGINES: Dict[str, Engine] = {
@@ -76,6 +80,10 @@ ENGINES: Dict[str, Engine] = {
         download_gb=4.5,
         homepage="https://github.com/resemble-ai/chatterbox",
         notice="Every clip it makes carries Resemble AI's inaudible PerTh watermark.",
+        # It pins torch 2.6, which has nothing for RTX 50 and other Blackwell cards (audit F-09).
+        torch_override=("torch>=2.7,<2.9", "torchaudio>=2.7,<2.9"),
+        smoke={"cmd": "speak", "text": "This is a short test of the voice.", "language": "en",
+               "reference": None},
     ),
     "demucs": Engine(
         id="demucs",
@@ -192,6 +200,8 @@ def status(engine_id: str) -> dict:
         info["installedAt"] = marker.get("installed")
         # Where it computes, when the install found out: "gpu" (on info["gpu"]) or "cpu".
         info["runsOn"], info["gpu"] = marker.get("runsOn"), marker.get("gpu")
+        # The newer PyTorch it got in place of the one it pins, if it did.
+        info["torchOverride"] = marker.get("torchOverride")
     return info
 
 
@@ -381,12 +391,14 @@ def choose_torch(gpu: Optional[Gpu],
                    ("; a newer NVIDIA driver may let it use the GPU" if newer else ""))
 
 
-def _resolve(uv: str, python: str, packages: Tuple[str, ...],
-             backend: str) -> Tuple[int, Optional[str], List[str]]:
-    """uv's dry run of an install with `backend`: what it would do, nothing downloaded but
-    the packages' metadata."""
+def _resolve(uv: str, python: str, packages: Tuple[str, ...], backend: str,
+             overrides: Optional[Path] = None) -> Tuple[int, Optional[str], List[str]]:
+    """uv's dry run of an install with `backend` (and `overrides`, a requirements file whose
+    versions win over the packages' own pins): what it would do, nothing downloaded but the
+    packages' metadata."""
+    extra = ["--override", str(overrides)] if overrides else []
     proc = subprocess.run([uv, "pip", "install", "--python", python, "--dry-run",
-                           "--torch-backend", backend, *packages],
+                           "--torch-backend", backend, *extra, *packages],
                           capture_output=True, text=True, encoding="utf-8", errors="replace",
                           timeout=900)
     said = (proc.stdout or "") + (proc.stderr or "")
@@ -421,6 +433,103 @@ def gpu_works(python: str) -> Tuple[bool, str]:
     return True, ""
 
 
+# Set to 1, an install tries the engine's newer PyTorch even where the one it pins runs on the
+# GPU: to try that PyTorch on a card older than Blackwell.
+OVERRIDE_ENV = "VOXA_ENGINE_TORCH_OVERRIDE"
+
+
+def choose_override(gpu: Gpu, resolve: Callable[[str], Tuple[int, Optional[str], List[str]]],
+                    log: Callable[[str], None]) -> Optional[Tuple[str, str]]:
+    """With the engine's newer PyTorch in place of its pin: the newest CUDA build, of those
+    the driver runs, that the packages resolve to and whose PyTorch has the GPU's kernels, and
+    that PyTorch; None if there is none. A download that fails stops the install."""
+    for build, cuda in CUDA_BUILDS:
+        if gpu.cuda is None or cuda > gpu.cuda:
+            continue
+        code, torch, tail = resolve(build)
+        if code == 2:
+            raise EngineError(_failure(["uv", "pip", "install"], code, tail))
+        if code != 0 or not torch:
+            log(f"A newer PyTorch for CUDA {cuda[0]}.{cuda[1]} ({build}): these packages "
+                f"don't install with it")
+            continue
+        if not torch_runs_on(build, torch, gpu.capability):
+            log(f"A newer PyTorch for CUDA {cuda[0]}.{cuda[1]} ({build}): {torch} has no "
+                f"kernels for {gpu.name} (compute {_cap(gpu.capability)})")
+            continue
+        return build, torch
+    return None
+
+
+def speaks_on_gpu(engine: Engine, python: str, timeout: int = 1800) -> Tuple[bool, str]:
+    """Whether the engine, as installed, loads on the GPU and says its test line there: the
+    worker, run once with engine.smoke. The first load downloads the model's weights."""
+    if not engine.smoke:
+        return True, ""
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "smoke.wav"
+        asks = [{"cmd": "load", "device": "cuda"}, {**engine.smoke, "out": str(out)},
+                {"cmd": "quit"}]
+        try:
+            proc = subprocess.run(
+                [python, str(WORKERS_DIR / engine.worker)],
+                input="".join(json.dumps(ask) + "\n" for ask in asks),
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=timeout, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        except (OSError, subprocess.SubprocessError) as e:
+            return False, f"its worker couldn't be run ({e})"
+        replies = []
+        for line in proc.stdout.splitlines():
+            try:
+                replies.append(json.loads(line))
+            except ValueError:
+                pass
+        said = [line for line in (proc.stderr or "").splitlines() if line.strip()][-3:]
+        if not replies or not replies[0].get("ok"):
+            error = replies[0].get("error") if replies else " / ".join(said) or "no answer"
+            return False, f"it didn't load on the GPU ({error})"
+        if replies[0].get("device") != "cuda":
+            return False, f"it loaded on {replies[0].get('device')}, not the GPU"
+        if len(replies) < 2 or not replies[1].get("ok"):
+            error = replies[1].get("error") if len(replies) > 1 else " / ".join(said)
+            return False, f"it couldn't say its test line ({error})"
+        if not out.is_file() or (replies[1].get("seconds") or 0) < 0.5:
+            return False, "its test line came out empty"
+        return True, ""
+
+
+def _install_override(engine: Engine, uv: str, python: str, root: Path, gpu: Gpu,
+                      log: Callable[[str], None]) -> Optional[dict]:
+    """Install the engine with its newer PyTorch and keep it if it computes and speaks on the
+    GPU: what the install records, or None (said why) for the caller to fall back."""
+    overrides = root / "torch-override.txt"
+    overrides.write_text("\n".join(engine.torch_override) + "\n", encoding="utf-8")
+    found = choose_override(gpu, lambda b: _resolve(uv, python, engine.packages, b, overrides),
+                            log)
+    if not found:
+        log(f"No newer PyTorch these packages take runs on {gpu.name} either")
+        return None
+    build, torch = found
+    log(f"PyTorch: {engine.label} pins an older PyTorch; trying {torch} on {gpu.name}")
+    try:
+        _run([uv, "pip", "install", "--python", python, "--torch-backend", build,
+              "--override", str(overrides), *engine.packages], log)
+    except EngineError as e:
+        log(f"The newer PyTorch didn't install: {e}")
+        return None
+    works, why_not = gpu_works(python)
+    if works:
+        log(f"Checking that {engine.label} speaks on {gpu.name} (the first load downloads its "
+            f"model)")
+        works, why_not = speaks_on_gpu(engine, python)
+    if not works:
+        log(f"With PyTorch {torch}, {why_not}")
+        return None
+    log(f"{engine.label} computes on {gpu.name} with PyTorch {torch}, newer than it pins")
+    return {"torch": build, "gpu": gpu.name, "runsOn": "gpu", "torchOverride": torch}
+
+
 def install(engine_id: str, log: Callable[[str], None] = print) -> None:
     """Create the engine's environment from scratch and install it there. Re-running it
     reinstalls; a failed run leaves the engine uninstalled rather than half there."""
@@ -442,22 +551,36 @@ def install(engine_id: str, log: Callable[[str], None] = print) -> None:
             gpu, lambda b: _resolve(uv, python, engine.packages, b), log)
         if why:
             log(f"PyTorch: {why}")
-        _run([uv, "pip", "install", "--python", python, "--torch-backend", backend,
-              *engine.packages], log)
-        runs = {"torch": backend, "gpu": gpu.name if gpu else None,
-                "runsOn": ("cpu" if backend == "cpu" else None) if gpu else None}
-        if gpu and backend != "cpu":
+        # Where the PyTorch it pins can't use the GPU, a newer one may (audit F-09).
+        can_override = bool(engine.torch_override and gpu and gpu.cuda)
+        tried = False
+        if can_override and (backend == "cpu" or os.environ.get(OVERRIDE_ENV) == "1"):
+            assert gpu is not None
+            runs = _install_override(engine, uv, python, root, gpu, log) or {}
+            tried = True
+            if not runs and backend != "cpu":
+                log(f"PyTorch: back to the one {engine.label} pins")
+        if not runs:
+            _run([uv, "pip", "install", "--python", python, "--torch-backend", backend,
+                  *engine.packages], log)
+            runs = {"torch": backend, "gpu": gpu.name if gpu else None,
+                    "runsOn": ("cpu" if backend == "cpu" else None) if gpu else None}
+        if gpu and runs.get("runsOn") is None:
             works, why_not = gpu_works(python)
             if works:
                 runs["runsOn"] = "gpu"
                 log(f"{engine.label} computes on {gpu.name}")
             else:
                 # The table in torch_runs_on can be behind PyTorch: the GPU has the last word.
-                log(f"{gpu.name}: {why_not}. Installing the CPU build of PyTorch instead, "
-                    f"which is slower but runs")
-                _run([uv, "pip", "install", "--python", python, "--torch-backend", "cpu",
-                      "--reinstall", *engine.packages], log)
-                runs.update(torch="cpu", runsOn="cpu")
+                log(f"{gpu.name}: {why_not}")
+                if can_override and not tried:
+                    assert gpu is not None
+                    runs = _install_override(engine, uv, python, root, gpu, log) or runs
+                if runs.get("runsOn") != "gpu":
+                    log("Installing the CPU build of PyTorch instead, which is slower but runs")
+                    _run([uv, "pip", "install", "--python", python, "--torch-backend", "cpu",
+                          "--reinstall", *engine.packages], log)
+                    runs = {"torch": "cpu", "gpu": gpu.name, "runsOn": "cpu"}
     else:
         wanted = tuple(int(p) for p in engine.python.split(".")[:2])
         if sys.version_info[:2] < wanted:

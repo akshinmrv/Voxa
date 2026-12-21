@@ -69,6 +69,30 @@ def test_a_plain_install_is_ready_with_the_extras_off(machine, capsys):
     assert "Ready to dub" in capsys.readouterr().out
 
 
+def test_doctor_says_where_an_engine_computes(machine, tmp_path):
+    """From the install's record: the GPU, with the newer PyTorch it got on an RTX 50 card;
+    or the CPU, because no PyTorch it takes runs on the GPU there."""
+    import json
+
+    import voxa_engines as ve
+
+    def installed(engine_id, **runs):
+        python = ve.env_python(engine_id)
+        python.parent.mkdir(parents=True, exist_ok=True)
+        python.write_bytes(b"")
+        ve._marker(engine_id).write_text(json.dumps({"engine": engine_id, **runs}))
+
+    installed("chatterbox", gpu="NVIDIA GeForce RTX 5090", runsOn="gpu",
+              torchOverride="2.8.0+cu129")
+    installed("voxcpm", gpu="NVIDIA GeForce GTX 1050", runsOn="cpu")
+    checks = _by_name(voxa.doctor_checks())
+    chatterbox = checks[("Speech", "Chatterbox")]
+    assert chatterbox.status == "ok"
+    assert "computes on NVIDIA GeForce RTX 5090 with PyTorch 2.8.0+cu129" in chatterbox.detail
+    voxcpm = checks[("Speech", "VoxCPM2")]
+    assert voxcpm.status == "warn" and "on the CPU" in voxcpm.detail
+
+
 def test_missing_ffmpeg_fails_and_says_how_to_install_it(machine, capsys):
     machine.tools.pop("ffmpeg")
     ffmpeg = _by_name(voxa.doctor_checks())[("Required", "FFmpeg")]

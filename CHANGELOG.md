@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Chatterbox on RTX 50 and other Blackwell cards** (audit F-09). Its PyTorch 2.6 has nothing
+  for them, so it ran on the CPU. Now the install tries a newer PyTorch (2.7 or 2.8) in its
+  place there, and keeps it only if Chatterbox loads on the GPU and says a test sentence; if
+  not, the CPU as before. `voxa doctor` and the engine's card say where it computes and with
+  which PyTorch. On an A100, 12 Turkish lines four times each: PyTorch 2.8 spoke as fast as
+  2.6 and longer lines were heard as well; very short lines ("Evet.") sometimes ran on with
+  both, longer with 2.8. Not yet tried on a Blackwell card.
 - **Uploads in chunks** (audit F-07): the console sends a video as soon as it is chosen, in
   16 MB chunks, four at a time, each checked by its sha256, and shows how far it is, how fast
   and how long is left. A dropped connection, a reload or a restart of the server loses

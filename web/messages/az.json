@@ -651,6 +651,7 @@
       "installed": "Quraşdırılıb",
       "installFailed": "Quraşdırma alınmadı",
       "runsOnGpu": "{gpu} üzərində işləyir",
+      "runsOnGpuNewer": "{gpu} üzərində işləyir, PyTorch {torch} ilə: bu, mühərrikin bağlı olduğu versiyadan yenidir, çünki o versiya bu kartda işləmir.",
       "runsOnCpu": "CPU-da işləyir: {gpu} bu mühərrikin istədiyi PyTorch-u işlədə bilmir. Səbəbi quraşdırma jurnalındadır.",
       "languages": "{count} dil",
       "anyLanguage": "İstənilən dil",
