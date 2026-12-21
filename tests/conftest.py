@@ -10,6 +10,7 @@ speech engine (`speech`) and a Voxa without the packages they don't use (`lean_v
 """
 import shutil
 import sys
+import types
 
 import pytest
 
@@ -38,6 +39,16 @@ def _room_on_disk(monkeypatch):
     server = sys.modules.get("voxa_server")
     if server is not None:
         monkeypatch.setattr(server, "disk_free", lambda: 1 << 40)
+
+
+@pytest.fixture(autouse=True)
+def _edge_loads(monkeypatch):
+    """CI installs no edge-tts. A test that runs with Voxa's defaults (Edge) means an install
+    where it loads, and only an Edge dub asks; one about a missing or broken edge-tts sets
+    voxa.edge_tts to None itself."""
+    voxa = sys.modules.get("voxa")
+    if voxa is not None and voxa.edge_tts is None:
+        monkeypatch.setattr(voxa, "edge_tts", types.SimpleNamespace())
 
 
 @pytest.fixture(autouse=True)
