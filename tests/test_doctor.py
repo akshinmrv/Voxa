@@ -374,6 +374,23 @@ def test_doctor_stops_quietly_when_its_reader_goes_away(machine, monkeypatch, ca
     assert capsys.readouterr().err == ""
 
 
+def test_a_broken_edge_tts_fails_edges_row_not_the_required_packages(machine, monkeypatch):
+    # A user's aiohttp had lost its modules: edge-tts was installed but wouldn't import, and
+    # "Python packages" failed for a dub that didn't use Edge at all.
+    monkeypatch.setattr(voxa, "edge_tts", None)
+    monkeypatch.setattr(voxa, "_EDGE_IMPORT_ERROR", ImportError(
+        "cannot import name 'hdrs' from partially initialized module 'aiohttp' (most likely "
+        "due to a circular import) (C:\\site-packages\\aiohttp\\__init__.py)", name="aiohttp"))
+    checks = _by_name(voxa.doctor_checks())
+    assert checks[("Required", "Python packages")].status == "ok"
+    edge = checks[("Speech", "Edge")]
+    assert edge.status == "fail"
+    assert edge.detail == ("edge-tts is installed, but the package aiohttp won't load "
+                           "(ImportError: cannot import name 'hdrs' from partially "
+                           "initialized module 'aiohttp')")
+    assert edge.fix
+
+
 def test_doctor_reports_the_cpu_quota(machine, monkeypatch):
     monkeypatch.setattr(voxa, "cpu_limits", lambda: {"visible": 128, "affinity": 128,
                                                      "quota": 13.6, "effective": 13})

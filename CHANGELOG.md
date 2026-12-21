@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A broken or missing edge-tts no longer stops a dub that doesn't use Edge. Voxa counted it
+  among the required packages, so when a package edge-tts imports wouldn't load (an install
+  whose aiohttp had lost its modules), every dub, a Chatterbox one too, stopped with "Missing
+  required packages: edge_tts". Now only an Edge dub stops, before it starts, saying which
+  package won't load and the command that reinstalls Voxa; `voxa doctor` says the same on
+  its Edge row.
+
 ## [2.5.0] - 2026-12-21
 
 ### Added

@@ -89,7 +89,15 @@ def _try_import(name, attr=None, optional: bool = False):
 np = _try_import("numpy")
 requests = _try_import("requests")
 whisper = _try_import("whisper")
-edge_tts = _try_import("edge_tts")
+# Only Edge speaks with edge-tts, so a missing or broken one stops an Edge dub (see
+# edge_problem), not a dub with another voice. Broken: a package it imports (aiohttp) was
+# found with its files half gone, and every dub refused to start over it.
+try:
+    import edge_tts
+    _EDGE_IMPORT_ERROR: Optional[BaseException] = None
+except Exception as _edge_error:            # ImportError, or what a damaged file raises
+    edge_tts = None
+    _EDGE_IMPORT_ERROR = _edge_error
 torch = _try_import("torch")                        # pulled in by openai-whisper
 torchaudio = _try_import("torchaudio", optional=True)   # only the XTTS path patches it
 # Imported separately on purpose: sharing one try block meant a missing noisereduce also
@@ -2135,6 +2143,31 @@ def service_check(service: str, lang: str) -> Dict:
     return {"ok": False, "reason": "failed", "detail": f"unknown service {service}"}
 
 
+def _edge_trouble() -> Optional[str]:
+    """What is wrong with edge-tts here, or None when it loaded."""
+    if edge_tts is not None:
+        return None
+    error = _EDGE_IMPORT_ERROR
+    detail = f"{type(error).__name__}: {str(error).split(' (')[0][:120]}"
+    broken = getattr(error, "name", None) if isinstance(error, ImportError) else None
+    if error is None or broken == "edge_tts":
+        what = "edge-tts isn't installed"
+    elif broken:
+        what = f"edge-tts is installed, but the package {broken} won't load ({detail})"
+    else:
+        what = f"edge-tts won't load ({detail})"
+    return what
+
+
+def edge_problem() -> Optional[str]:
+    """Why Edge can't speak here, with the command that fixes it, or None when it can."""
+    trouble = _edge_trouble()
+    if trouble is None:
+        return None
+    return (f"Edge can't speak: {trouble}. Reinstall Voxa: {_reinstall_hint()}, or choose "
+            f"another --tts")
+
+
 def plan_blockers(args) -> List[str]:
     """Everything that would stop this run, phrased for the dry-run report. Mirrors the
     preflight checks in cli(), which fail on the first one; a dry run lists them all so a
@@ -2155,6 +2188,9 @@ def plan_blockers(args) -> List[str]:
     sample = getattr(args, "voice_sample", None)
     if args.tts in CLONING_TTS and sample and not Path(sample).exists():
         problems.append(f"voice sample not found: {sample}")
+    if (args.tts == "edge" and not getattr(args, "subtitles_only", False)
+            and edge_problem()):
+        problems.append(edge_problem())
     if args.tts == "piper" and _piper_voice(getattr(args, "target_lang", "")) is None:
         problems.append(f"no Piper voice is mapped for '{args.target_lang}' — add one to "
                         "PIPER_VOICES or choose another --tts")
@@ -5949,6 +5985,8 @@ def log_quality_report(scores: List[Dict], engine: str):
 # async so the dispatch is uniform (edge is natively async; the others simply
 # don't await — identical to the previous inline calls).
 async def _tts_edge(subs, args, work_dir, video_path, gate_asr, logger):
+    if edge_problem():
+        raise TTSError("❌ " + edge_problem())
     chosen = getattr(args, "edge_voice", None)
     if chosen:
         voice, has_emotions = chosen, False
@@ -7675,6 +7713,10 @@ Examples:
         print("❌ Gemini TTS selected but no API key found.\n"
               "   Set GEMINI_API_KEY (make one at aistudio.google.com/apikey).")
         return 1
+    if (args.tts == "edge" and not args.dry_run and not args.subtitles_only
+            and edge_problem()):
+        print("❌ " + edge_problem())
+        return 1
 
     # Chatterbox and VoxCPM2 run in environments of their own: check the engine is installed
     # and speaks the language before minutes of transcription and translation, not after.
@@ -8224,9 +8266,10 @@ def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]
                 else f"set {env_key}, or add the key in the console's Settings")
 
     # ── Speech ──
-    add("Speech", "Edge", "ok" if edge_tts is not None else "fail",
-        "free, no key; needs the internet" if edge_tts is not None else "edge-tts missing",
-        "" if edge_tts is not None else _reinstall_hint())
+    if edge_tts is not None:
+        add("Speech", "Edge", "ok", "free, no key; needs the internet")
+    else:
+        add("Speech", "Edge", "fail", _edge_trouble(), _reinstall_hint())
     server = os.environ.get("OPENAI_TTS_BASE_URL")
     if server:
         sent = ("OPENAI_TTS_API_KEY is sent to it" if os.environ.get("OPENAI_TTS_API_KEY")
