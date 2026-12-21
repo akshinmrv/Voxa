@@ -41,14 +41,6 @@ export async function getOptions(): Promise<VoxaOptions> {
   return asJson(await fetch(`${API_BASE}/api/options`));
 }
 
-export async function uploadVideo(
-  file: File,
-): Promise<{ fileId: string; fileName: string; size: number }> {
-  const form = new FormData();
-  form.append("file", file);
-  return asJson(await fetch(`${API_BASE}/api/upload`, { method: "POST", body: form }));
-}
-
 export async function createJob(
   source: { fileId?: string; sourceUrl?: string },
   config: JobConfig,

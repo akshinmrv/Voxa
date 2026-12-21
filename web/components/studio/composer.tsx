@@ -12,7 +12,8 @@ import {
   WifiOff,
   Copy as Clone,
 } from "lucide-react";
-import { createJob, getKeys, getOptions, getServices, getSettings, uploadVideo } from "@/lib/api";
+import { createJob, getKeys, getOptions, getServices, getSettings } from "@/lib/api";
+import { useUploads } from "@/lib/use-uploads";
 import {
   backendName,
   configFor,
@@ -142,6 +143,8 @@ export function Composer() {
   const [more, setMore] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const durations = useDurations(files);
+  // Each video goes up the moment it's chosen, so "Start" doesn't wait for a whole upload.
+  const uploads = useUploads(files, fileKey);
 
   useEffect(() => {
     try {
@@ -155,7 +158,7 @@ export function Composer() {
 
   const options = optionsQuery.data;
   const config = options ? effectiveConfig(choice, options, settingsQuery.data) : null;
-  const urlMode = mode === "url" && !!options?.urlAvailable;
+  const urlMode = mode === "url" && options?.urlAvailable !== false;
   const sources = urlMode ? (url.trim() ? 1 : 0) : files.length;
   const jobs = sources * (config?.targetLangs.length ?? 1);
 
@@ -177,12 +180,21 @@ export function Composer() {
           );
         }
       } else {
-        // One upload per video, then a job per language from it: they share its work dir, so
-        // the second language reuses the first one's transcription.
+        // One upload per video (begun when it was chosen), then a job per language from it:
+        // they share its work dir, so the second language reuses the first one's
+        // transcription.
         for (const file of files) {
-          const { fileId } = await uploadVideo(file);
-          for (const lang of langs) {
-            made((await createJob({ fileId }, configFor(config, lang, preview))).jobId);
+          let fileId = await uploads.wait(file);
+          for (const [i, lang] of langs.entries()) {
+            const cfg = configFor(config, lang, preview);
+            try {
+              made((await createJob({ fileId }, cfg)).jobId);
+            } catch (e) {
+              // The server restarted since the upload and lost it: send it again, once.
+              if (i > 0 || !/Uploaded file not found/.test((e as Error).message)) throw e;
+              fileId = await uploads.wait(file, true);
+              made((await createJob({ fileId }, cfg)).jobId);
+            }
           }
         }
       }
@@ -221,6 +233,17 @@ export function Composer() {
   const keyMissing = translatorKeyMissing || speechKeyMissing;
   const blocked = sources === 0 ? (urlMode ? tn("runHintUrl") : tn("runHint")) : null;
   const canRun = !!config && !blocked && !keyMissing && !submit.isPending;
+  // While "Start" waits for the uploads to finish, it says how far they are.
+  const pendingBytes = files.reduce((sum, f) => {
+    const s = uploads.states[fileKey(f)];
+    return s && s.status !== "done" ? sum + f.size : sum;
+  }, 0);
+  const sentBytes = files.reduce((sum, f) => {
+    const s = uploads.states[fileKey(f)];
+    return s?.status === "uploading" ? sum + s.progress.sent : sum;
+  }, 0);
+  const uploadPercent =
+    !urlMode && pendingBytes ? Math.floor((100 * sentBytes) / pendingBytes) : null;
 
   // Ctrl+Enter starts the dub, Ctrl+O chooses videos (lib/shortcuts.ts lists them).
   const keys = useRef({ run: () => {}, open: () => {} });
@@ -306,7 +329,9 @@ export function Composer() {
       >
         <Play />
         <span className="truncate">
-          {submit.isPending && started.total > 1
+          {submit.isPending && started.done === 0 && uploadPercent !== null
+            ? tn("uploading", { percent: uploadPercent })
+            : submit.isPending && started.total > 1
             ? ts("starting", { done: started.done + 1, total: started.total })
             : config.subtitlesOnly
               ? tn("runSubtitles")
@@ -348,7 +373,10 @@ export function Composer() {
           <SourcePicker
             mode={urlMode ? "url" : "file"}
             onMode={setMode}
-            urlAvailable={!!options.urlAvailable}
+            urlAvailable={options.urlAvailable !== false}
+            ytdlpAvailable={!!options.ytdlpAvailable}
+            uploads={uploads.states}
+            onRetry={(file) => void uploads.wait(file).catch(() => {})}
             files={files}
             onFiles={setFiles}
             url={url}

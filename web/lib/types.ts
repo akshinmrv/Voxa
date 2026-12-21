@@ -71,8 +71,10 @@ export type VoxaOptions = {
   speechPresets: SpeechPreset[];
   /** Whether the optional pyannote extra is installed, so the form can offer diarization. */
   diarizeAvailable?: boolean;
-  /** Whether the optional yt-dlp extra is installed, so the form can offer a URL source. */
+  /** Whether the form offers a link: a file's own link works without yt-dlp. */
   urlAvailable?: boolean;
+  /** Whether the optional yt-dlp extra is installed, for links to sites like YouTube. */
+  ytdlpAvailable?: boolean;
   /** Whether Demucs is installed, so the form can offer keeping the music and effects. */
   separateAvailable?: boolean;
   /** Whether GigaAM is installed, so the form can offer it to transcribe. */

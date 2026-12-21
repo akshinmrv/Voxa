@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { FileVideo, Link2, Plus, UploadCloud, X } from "lucide-react";
+import { Check, FileVideo, Link2, Plus, RotateCcw, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
+import type { UploadState } from "@/lib/use-uploads";
 
 const ACCEPT = ".mp4,.mov,.mkv,.webm,video/*";
 
@@ -57,11 +58,63 @@ export function useDurations(files: File[]): Record<string, number | null> {
 
 export type SourceMode = "file" | "url";
 
-/** The videos to dub: dropped or chosen files, or a link yt-dlp can fetch. */
+/** How far a video's upload is: a thin bar, and the rate and time left while it goes. */
+function UploadLine({ state, onRetry }: { state?: UploadState; onRetry: () => void }) {
+  const t = useTranslations("App.newJob");
+  if (!state) return null;
+  if (state.status === "done")
+    return (
+      <span className="flex items-center gap-1 text-ui-small text-success">
+        <Check className="size-3.5" aria-hidden /> {t("upDone")}
+      </span>
+    );
+  if (state.status === "failed")
+    return (
+      <span className="flex min-w-0 items-center gap-2 text-ui-small text-danger">
+        <span className="min-w-0 truncate" title={state.error}>
+          {t("upFailed", { error: state.error })}
+        </span>
+        <Button variant="ghost" size="sm" onClick={onRetry}>
+          <RotateCcw /> {t("upRetry")}
+        </Button>
+      </span>
+    );
+  if (state.status === "waiting")
+    return <span className="text-ui-small text-fg-subtle">{t("upWaiting")}</span>;
+  const { sent, total, rate, eta } = state.progress;
+  const percent = total ? Math.floor((100 * sent) / total) : 0;
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span
+        role="progressbar"
+        aria-label={t("uploading", { percent })}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-[3px] w-24 shrink-0 overflow-hidden rounded-full bg-surface-2"
+      >
+        <span
+          className="block h-full rounded-full bg-primary/70 transition-[width] duration-(--dur-1)"
+          style={{ width: `${percent}%` }}
+        />
+      </span>
+      <span className="truncate font-mono text-ui-mono tabular text-muted-foreground">
+        {percent}%
+        {rate ? ` · ${t("upRate", { rate: formatSize(rate) })}` : ""}
+        {eta != null ? ` · ${t("upEta", { time: formatDuration(eta) })}` : ""}
+      </span>
+    </span>
+  );
+}
+
+/** The videos to dub: dropped or chosen files, or a link (a file's own, or a site's). */
 export function SourcePicker({
   mode,
   onMode,
   urlAvailable,
+  ytdlpAvailable = true,
+  uploads = {},
+  onRetry = () => {},
   files,
   onFiles,
   url,
@@ -72,6 +125,10 @@ export function SourcePicker({
   mode: SourceMode;
   onMode: (mode: SourceMode) => void;
   urlAvailable: boolean;
+  /** Whether yt-dlp is there for links to sites; a file's own link works without it. */
+  ytdlpAvailable?: boolean;
+  uploads?: Record<string, UploadState>;
+  onRetry?: (file: File) => void;
   files: File[];
   onFiles: (files: File[]) => void;
   url: string;
@@ -141,13 +198,16 @@ export function SourcePicker({
           </label>
           <Input
             id="source-url"
-            type="url"
+            type="text"
             inputMode="url"
+            spellCheck={false}
             placeholder="https://…"
             value={url}
             onChange={(e) => onUrl(e.target.value)}
           />
-          <p className="text-ui-small text-muted-foreground">{t("urlHint")}</p>
+          <p className="text-ui-small text-muted-foreground">
+            {ytdlpAvailable ? t("urlHint") : t("urlHintDirect")}
+          </p>
           <p className="text-ui-small text-muted-foreground">{t("urlTos")}</p>
         </div>
       ) : files.length === 0 ? (
@@ -187,8 +247,11 @@ export function SourcePicker({
               return (
                 <li key={fileKey(file)} className="flex items-center gap-3 px-2 py-2">
                   <FileVideo className="size-4 shrink-0 text-primary" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate text-ui-body" title={file.name}>
-                    {file.name}
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="truncate text-ui-body" title={file.name}>
+                      {file.name}
+                    </span>
+                    <UploadLine state={uploads[fileKey(file)]} onRetry={() => onRetry(file)} />
                   </span>
                   <span className="font-mono text-ui-mono tabular text-muted-foreground">
                     {seconds == null ? "—" : formatDuration(seconds)}

@@ -191,6 +191,24 @@ with the original voice, it is muted while the original speaks. `--background-vo
 background's level and `--voice-volume` the dub's.
 Measurements are in [INSTALL](INSTALL.md#engines-in-environments-of-their-own).
 
+## From a link
+
+A video can come from a link instead of a file, on the command line and in the console:
+
+```bash
+voxa https://cdn.example.com/talk.mp4 --target_lang tr
+voxa "https://drive.google.com/file/d/<id>/view" --target_lang tr
+voxa s3://my-bucket/talks/keynote.mp4 --target_lang tr
+```
+
+Voxa downloads a file's own link itself: a link that ends in a video's extension, a Google Drive
+file shared as "Anyone with the link", a public S3 object (`s3://bucket/key`) and a presigned S3,
+Google Cloud or Azure link. A download that stops goes on from where it stopped, in the same
+run or the next. A link that gives a web page instead of the file (a Drive file that isn't
+shared, a sign-in) stops with that error. Voxa keeps no cloud credentials: use a public or a
+presigned link. Links to sites like YouTube need yt-dlp, `pip install "voxa-dub[url]"`; you are
+responsible for having the right to the content.
+
 ## On a GPU server
 
 `voxa cloud setup` makes a server, a cloud pod say, ready for the console in one command. It
@@ -206,7 +224,10 @@ The console runs as many dubs at once as the machine can take unless Settings â†
 says otherwise: one per 8 CPUs and 6 GB of GPU memory, up to 4 (`VOXA_MAX_CONCURRENT_JOBS`
 raises that, up to 16), and one without an NVIDIA GPU. A dub waits in the queue while the disk
 has less free than 5 GB or twice its video (Settings â†’ Performance), and starts by itself once
-there is room. The jobs page downloads the finished dubs it shows as one ZIP, and Settings can
+there is room. The console uploads a video as soon as it is chosen, in 16 MB chunks, four at
+a time, and shows how far it is, how fast and how long is left. A dropped connection or a
+reload loses nothing: choose the same file again and only the chunks the server hasn't got are
+sent. The jobs page downloads the finished dubs it shows as one ZIP, and Settings can
 remove a dub's files some hours after its video was downloaded.
 
 ## Configuration

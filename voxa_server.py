@@ -179,7 +179,9 @@ def build_options() -> dict:
         # is installed. Found, not imported: importing pyannote took 10 s, and the Studio
         # waited on it the first time it opened. A job checks it imports before it runs.
         "diarizeAvailable": voxa._has_module("pyannote.audio"),
-        "urlAvailable": voxa._has_module("yt_dlp"),
+        # A file's own link works without yt-dlp; sites like YouTube need it.
+        "urlAvailable": True,
+        "ytdlpAvailable": voxa._has_module("yt_dlp"),
         # So the job form can offer keeping the background only once Demucs is installed.
         "separateAvailable": voxa_engines.is_installed("demucs"),
         # So the job form can offer GigaAM's transcription once it is installed, and the
@@ -402,6 +404,8 @@ UPLOADS: Dict[str, Path] = {}
 # work dir and its cached transcription is reused instead of being redone.
 UPLOAD_HASHES: Dict[str, str] = {}
 JOBS: Dict[str, Job] = {}
+# One lock per chunked upload being finished, so a retried `complete` waits for the first.
+_FINISHING: Dict[str, asyncio.Lock] = {}
 
 # --------------------------------------------------------------------------- #
 # Job history: each job is also a file, so the list outlives the server
@@ -1935,6 +1939,16 @@ def prune_uploads(now: Optional[float] = None) -> int:
                 gone += 1
         except OSError:
             pass
+    # A chunked upload nobody came back to finish, a day after its last chunk.
+    parts = chunked_dir()
+    for session in (parts.iterdir() if parts.is_dir() else []):
+        try:
+            last = max(p.stat().st_mtime for p in [session, *session.iterdir()])
+            if now - last > LEFTOVER_UPLOAD_AGE_S:
+                shutil.rmtree(session, ignore_errors=True)
+                gone += 1
+        except (OSError, ValueError):
+            pass
     return gone
 
 
@@ -1960,6 +1974,173 @@ async def upload(file: UploadFile = File(...)) -> dict:
     UPLOADS[file_id] = dest
     UPLOAD_HASHES[file_id] = hasher.hexdigest()
     return {"fileId": file_id, "fileName": file.filename, "size": size}
+
+
+# --------------------------------------------------------------------------- #
+# Chunked uploads: a video sent in pieces, several at once, resumable
+# --------------------------------------------------------------------------- #
+# A big video over a long link is slow in one stream, and a dropped connection (or a proxy
+# with a per-request limit) loses all of it. The console sends it as chunks: each is written
+# in its place in one file, and a marker says it arrived whole, so a reload or a restart of
+# the server goes on from the chunks it has. The session lives on disk:
+#   uploads/parts/<id>/session.json   name, size, chunk size
+#   uploads/parts/<id>/data           the video, filled in as the chunks come
+#   uploads/parts/<id>/got/<n>        chunk n arrived (its sha256)
+
+CHUNK_BYTES = 16 << 20
+_UPLOAD_ID = re.compile(r"^[0-9a-f]{32}$")
+
+
+def chunked_dir() -> Path:
+    return UPLOAD_DIR / "parts"
+
+
+class ChunkedUploadModel(BaseModel):
+    fileName: str
+    size: int
+
+
+@dataclass
+class ChunkedUpload:
+    id: str
+    dir: Path
+    file_name: str
+    size: int
+    chunk_size: int
+
+    @property
+    def chunks(self) -> int:
+        return max(1, -(-self.size // self.chunk_size))
+
+    def chunk_length(self, n: int) -> int:
+        return min(self.chunk_size, self.size - n * self.chunk_size)
+
+    def received(self) -> List[int]:
+        got = self.dir / "got"
+        found = (int(p.name) for p in got.iterdir() if p.name.isdigit()) if got.is_dir() else ()
+        return sorted(n for n in found if n < self.chunks)
+
+    def summary(self) -> dict:
+        return {"uploadId": self.id, "fileName": self.file_name, "size": self.size,
+                "chunkSize": self.chunk_size, "chunks": self.chunks,
+                "received": self.received()}
+
+
+def _chunked(upload_id: str) -> ChunkedUpload:
+    """The session upload_id names, from its file; 404 if there is none."""
+    folder = chunked_dir() / upload_id
+    try:
+        if not _UPLOAD_ID.match(upload_id):
+            raise ValueError
+        rec = json.loads((folder / "session.json").read_text(encoding="utf-8"))
+        return ChunkedUpload(id=upload_id, dir=folder, file_name=rec["fileName"],
+                             size=int(rec["size"]), chunk_size=int(rec["chunkSize"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        raise HTTPException(status_code=404, detail="Upload not found") from None
+
+
+@app.post("/api/uploads")
+async def start_chunked_upload(body: ChunkedUploadModel):
+    """Open a chunked upload: the client then PUTs each chunk, in any order, several at once,
+    and asks for `complete`. Turned away here if the video is over the limit or won't fit."""
+    if body.size <= 0:
+        raise HTTPException(status_code=400, detail="The video is empty")
+    refusal = upload_refusal(body.size)
+    if refusal is not None:
+        return refusal
+    upload_id = uuid.uuid4().hex
+    folder = chunked_dir() / upload_id
+    (folder / "got").mkdir(parents=True)
+    with (folder / "data").open("wb") as out:
+        out.truncate(body.size)
+    name = _safe_name(body.fileName or "video.mp4")
+    (folder / "session.json").write_text(json.dumps(
+        {"fileName": name, "size": body.size, "chunkSize": CHUNK_BYTES,
+         "created": time.time()}), encoding="utf-8")
+    return _chunked(upload_id).summary()
+
+
+@app.get("/api/uploads/{upload_id}")
+async def chunked_upload_status(upload_id: str) -> dict:
+    """Which chunks are in: a client that lost its place sends only the rest."""
+    return _chunked(upload_id).summary()
+
+
+@app.put("/api/uploads/{upload_id}/{n}")
+async def put_chunk(upload_id: str, n: int, request: Request) -> dict:
+    """Chunk n, the request's whole body. It is written in its place in the video and counted
+    only once it arrived whole and, when the client sent X-Chunk-Sha256, matches it. The same
+    chunk sent twice is written twice, harmlessly."""
+    session = _chunked(upload_id)
+    if not 0 <= n < session.chunks:
+        raise HTTPException(status_code=400, detail=f"There is no chunk {n}")
+    want = session.chunk_length(n)
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > want:
+        raise HTTPException(status_code=413, detail=f"Chunk {n} is {want} bytes")
+    hasher = hashlib.sha256()
+    got = 0
+    with (session.dir / "data").open("r+b") as out:
+        out.seek(n * session.chunk_size)
+        async for piece in request.stream():
+            got += len(piece)
+            if got > want:
+                raise HTTPException(status_code=413, detail=f"Chunk {n} is {want} bytes")
+            out.write(piece)
+            hasher.update(piece)
+    if got != want:
+        raise HTTPException(status_code=400, detail=(
+            f"Chunk {n} came with {got} of its {want} bytes; send it again"))
+    digest = hasher.hexdigest()
+    claimed = (request.headers.get("x-chunk-sha256") or "").strip().lower()
+    if claimed and claimed != digest:
+        raise HTTPException(status_code=400, detail=(
+            f"Chunk {n} arrived changed (its sha256 doesn't match); send it again"))
+    (session.dir / "got" / str(n)).write_text(digest, encoding="utf-8")
+    return {"chunk": n, "received": len(session.received()), "chunks": session.chunks}
+
+
+@app.post("/api/uploads/{upload_id}/complete")
+async def complete_chunked_upload(upload_id: str) -> dict:
+    """All chunks in: the video becomes an upload like /api/upload's, with a fileId a job
+    takes. Asked again (a client that lost the answer), it gives the same fileId."""
+    lock = _FINISHING.setdefault(upload_id, asyncio.Lock())
+    async with lock:
+        if upload_id in UPLOADS:
+            dest = UPLOADS[upload_id]
+            return {"fileId": upload_id, "fileName": dest.name.split("_", 1)[-1],
+                    "size": dest.stat().st_size if dest.exists() else None}
+        session = _chunked(upload_id)
+        have = set(session.received())
+        missing = [n for n in range(session.chunks) if n not in have]
+        if missing:
+            raise HTTPException(status_code=409, detail=(
+                f"{len(missing)} of {session.chunks} chunks haven't arrived"))
+        data = session.dir / "data"
+
+        def finish() -> str:
+            hasher = hashlib.sha256()
+            with data.open("rb") as src:
+                while piece := src.read(8 << 20):
+                    hasher.update(piece)
+            dest = UPLOAD_DIR / f"{upload_id}_{session.file_name}"
+            os.replace(data, dest)
+            shutil.rmtree(session.dir, ignore_errors=True)
+            return hasher.hexdigest()
+
+        # A big video takes a while to hash; the server answers the rest meanwhile.
+        UPLOAD_HASHES[upload_id] = await asyncio.to_thread(finish)
+        UPLOADS[upload_id] = UPLOAD_DIR / f"{upload_id}_{session.file_name}"
+    _FINISHING.pop(upload_id, None)
+    return {"fileId": upload_id, "fileName": session.file_name, "size": session.size}
+
+
+@app.delete("/api/uploads/{upload_id}")
+async def cancel_chunked_upload(upload_id: str) -> dict:
+    """The client gave up on it (the video was taken off the list): its chunks go."""
+    session = _chunked(upload_id)
+    shutil.rmtree(session.dir, ignore_errors=True)
+    return {"deleted": upload_id}
 
 
 def _job_engines(cfg) -> List[str]:
@@ -2149,8 +2330,10 @@ async def create_job(body: CreateJobModel) -> dict:
     if body.sourceUrl:
         url = body.sourceUrl.strip()
         if not voxa._looks_like_url(url):
-            raise HTTPException(status_code=400, detail="sourceUrl must be an http(s) URL")
-        if not voxa._ytdlp_available():
+            raise HTTPException(status_code=400,
+                                detail="sourceUrl must be an http(s) or s3:// link")
+        # A file's own link (a direct one, Drive, S3) Voxa fetches itself; a site needs yt-dlp.
+        if voxa.direct_source(url) is None and not voxa._ytdlp_available():
             raise HTTPException(status_code=400, detail=voxa._YTDLP_HINT)
         # Key the work dir by the URL so re-dubbing it reuses the download + transcription.
         content_key = hashlib.sha256(url.encode("utf-8")).hexdigest()

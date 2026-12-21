@@ -306,8 +306,9 @@ def _check_external_tools() -> bool:
 
 
 def _looks_like_url(s: str) -> bool:
-    """True for an http(s) URL input (resolved to a local file via yt-dlp before the run)."""
-    return s.startswith(("http://", "https://"))
+    """True for a link input: http(s), or s3:// for a public S3 object. It is downloaded to a
+    local file before the run (directly, or with yt-dlp for a site like YouTube)."""
+    return s.startswith(("http://", "https://", "s3://"))
 
 
 def _check_input_videos(videos: List[str]) -> bool:
@@ -344,7 +345,9 @@ class VideoDownloadError(RuntimeError):
     """A URL input could not be fetched (yt-dlp missing, network, or unavailable video)."""
 
 
-_YTDLP_HINT = "URL input needs yt-dlp — install it with:  pip install 'voxa-dub[url]'"
+_YTDLP_HINT = ("A link to a site like YouTube needs yt-dlp — install it with:  "
+               "pip install 'voxa-dub[url]'. A file's own link (a direct .mp4, Google Drive, "
+               "S3) works without it.")
 
 
 def _ytdlp_available() -> bool:
@@ -389,19 +392,208 @@ def download_video(url: str, dest_dir: Path) -> Path:
     return path
 
 
+# --------------------------------------------------------------------------- #
+# A file's own link: fetched directly, without yt-dlp, and resumed where it stopped
+# --------------------------------------------------------------------------- #
+
+MEDIA_EXTS = (".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi")
+_MEDIA_TYPES = {"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm",
+                "video/x-matroska": ".mkv", "video/x-msvideo": ".avi", "video/x-m4v": ".m4v"}
+_DRIVE_ID = re.compile(r"/file/d/([\w-]{10,})|[?&]id=([\w-]{10,})")
+DOWNLOAD_ATTEMPTS = 5
+
+
+def drive_download_url(url: str) -> Optional[str]:
+    """A Google Drive file link (…/file/d/<id>/view, open?id=, uc?id=) as the link that gives
+    the file itself, past the page Drive shows for files too big to scan. None if `url` isn't
+    a Drive file. Only a file shared as "Anyone with the link" comes back as a video."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    if parts.hostname not in ("drive.google.com", "docs.google.com",
+                              "drive.usercontent.google.com"):
+        return None
+    found = _DRIVE_ID.search(parts.path + ("?" + parts.query if parts.query else ""))
+    if not found:
+        return None
+    file_id = found.group(1) or found.group(2)
+    return (f"https://drive.usercontent.google.com/download?id={file_id}"
+            f"&export=download&confirm=t")
+
+
+def s3_https_url(url: str) -> str:
+    """s3://bucket/key as its public HTTPS address. A bucket with dots in its name is put in
+    the path: its own host name wouldn't match S3's certificate."""
+    from urllib.parse import quote
+    bucket, _, key = url[len("s3://"):].partition("/")
+    if not bucket or not key:
+        raise VideoDownloadError(f"{url}: an S3 link is s3://bucket/path/to/video.mp4")
+    key = quote(key, safe="/~-._")
+    if "." in bucket:
+        return f"https://s3.amazonaws.com/{bucket}/{key}"
+    return f"https://{bucket}.s3.amazonaws.com/{key}"
+
+
+def direct_source(url: str) -> Optional[str]:
+    """The address to fetch a link's file from, when the link is a file's own rather than a
+    page a site plays it on: s3://, a Drive file, an S3 or a signed cloud-storage link, or a
+    link whose path ends in a video's extension. None means a site, for yt-dlp."""
+    from urllib.parse import parse_qs, urlsplit
+    if url.startswith("s3://"):
+        return s3_https_url(url)
+    drive = drive_download_url(url)
+    if drive:
+        return drive
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    query = {k.lower() for k in parse_qs(parts.query)}
+    if host == "amazonaws.com" or host.endswith(".amazonaws.com"):
+        return url
+    if query & {"x-amz-signature", "x-goog-signature"} or {"sv", "sig"} <= query:
+        return url                                  # signed S3, Google Cloud, Azure links
+    if parts.path.lower().endswith(MEDIA_EXTS):
+        return url
+    return None
+
+
+def _download_name(url: str, headers) -> str:
+    """The file's name: what the server calls it (Content-Disposition), else the link's last
+    path part, given a video's extension if it has none."""
+    from urllib.parse import unquote, urlsplit
+    name = ""
+    disposition = headers.get("Content-Disposition") or ""
+    star = re.search(r"filename\*\s*=\s*(?:UTF-8|utf-8)''([^;]+)", disposition)
+    plain = re.search(r'filename\s*=\s*"?([^";]+)"?', disposition)
+    if star:
+        name = unquote(star.group(1).strip())
+    elif plain:
+        name = plain.group(1).strip()
+    if not name:
+        name = unquote(PurePosixPath(urlsplit(url).path).name)
+    name = re.sub(r"[^\w.\- ()\[\]]+", "_", Path(name).name).strip("._ ") or "video"
+    if not name.lower().endswith(MEDIA_EXTS):
+        kind = (headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        name += _MEDIA_TYPES.get(kind, ".mp4")
+    return name[:150]
+
+
+def _http_problem(url: str, status: int) -> str:
+    if status in (401, 403):
+        return (f"{url} refused the download ({status}): the link isn't public. Share it as "
+                f"\"Anyone with the link\", or use a presigned link")
+    if status == 404:
+        return f"{url} has no file there (404)"
+    return f"{url} answered {status}"
+
+
+def fetch_direct(url: str, dest_dir: Path, *, attempts: int = DOWNLOAD_ATTEMPTS,
+                 log: Callable[[str], None] = print, sleep: Callable[[float], None] = time.sleep
+                 ) -> Path:
+    """Download a file's own link to `dest_dir` and return its path. The bytes go to a .part
+    file named by the link, so a dropped connection, and a later run, go on from where it
+    stopped (HTTP Range); a file fetched before is reused. A web page in place of a file (a
+    Drive file that isn't shared, a sign-in) is an error, not a video."""
+    import urllib.error
+    source = direct_source(url) or url
+    key = hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
+    part = dest_dir / f".voxa-download-{key}.part"
+    done = dest_dir / f".voxa-download-{key}.json"
+    try:
+        rec = json.loads(done.read_text(encoding="utf-8"))
+        kept = dest_dir / rec["name"]
+        if kept.is_file() and kept.stat().st_size == rec["size"]:
+            return kept
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    total: Optional[int] = None
+    name: Optional[str] = None
+    shown = time.monotonic()
+    failures = 0
+    while True:
+        have = part.stat().st_size if part.exists() else 0
+        headers = {"User-Agent": f"Voxa/{__version__}", "Accept": "*/*"}
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(source, headers=headers),
+                                        timeout=60) as resp:
+                kind = (resp.headers.get("Content-Type") or "").lower()
+                if kind.startswith(("text/html", "application/xhtml")):
+                    raise VideoDownloadError(
+                        f"{url} gave a web page, not a video: the link isn't a file's own, or "
+                        f"isn't public (on Drive: Share → Anyone with the link)")
+                name = name or _download_name(source, resp.headers)
+                status = resp.status
+                if have and status != 206:          # the server ignored Range: start over
+                    have = 0
+                length = resp.headers.get("Content-Length")
+                ranged = resp.headers.get("Content-Range") or ""
+                if "/" in ranged and ranged.rsplit("/", 1)[1].isdigit():
+                    total = int(ranged.rsplit("/", 1)[1])
+                elif length and length.isdigit():
+                    total = have + int(length)
+                with part.open("ab" if have else "wb") as out:
+                    while piece := resp.read(1 << 20):
+                        out.write(piece)
+                        have += len(piece)
+                        failures = 0
+                        if total and time.monotonic() - shown > 15:
+                            shown = time.monotonic()
+                            log(f"   {have / total:.0%} of {total / (1 << 20):,.0f} MB")
+            if total is not None and have < total:
+                raise ConnectionError(f"the connection closed at {have} of {total} bytes")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 416 and have:              # what we have is already all of it
+                if total is None or have >= total:
+                    break
+                part.unlink(missing_ok=True)
+                continue
+            if e.code in (408, 429) or e.code >= 500:
+                failures += 1
+                if failures >= attempts:
+                    raise VideoDownloadError(_http_problem(url, e.code)) from e
+            else:
+                raise VideoDownloadError(_http_problem(url, e.code)) from e
+        except VideoDownloadError:
+            raise
+        except (urllib.error.URLError, OSError, ConnectionError) as e:
+            failures += 1
+            if failures >= attempts:
+                raise VideoDownloadError(
+                    f"couldn't download {url} ({e}); run again to go on from where it "
+                    f"stopped") from e
+        delay = min(30.0, 2.0 ** failures)
+        log(f"   ↻ the download stopped; going on in {delay:.0f} s ({failures}/{attempts})")
+        sleep(delay)
+    if not part.exists() or part.stat().st_size == 0:
+        raise VideoDownloadError(f"{url} gave an empty file")
+    dest = dest_dir / (name or "video.mp4")
+    os.replace(part, dest)
+    done.write_text(json.dumps({"name": dest.name, "size": dest.stat().st_size}),
+                    encoding="utf-8")
+    return dest
+
+
 def _resolve_video_inputs(videos: List[str], dest_dir: Path, logger=None) -> List[str]:
-    """Return a list of local file paths: a URL is downloaded via yt-dlp (with a Terms-of-Service
-    notice), a local path is passed through unchanged."""
+    """Return a list of local file paths: a file's own link (direct, Drive, S3) is downloaded
+    directly, any other link via yt-dlp (with a Terms-of-Service notice), a local path is
+    passed through unchanged."""
     log = (logger.info if logger else print)
     resolved: List[str] = []
     for v in videos:
         if not _looks_like_url(v):
             resolved.append(v)
             continue
-        log(f"🌐 Downloading from {v} via yt-dlp")
-        log("   ⚠️  You are responsible for having the right to this content; downloading "
-            "may breach the source platform's Terms of Service.")
-        path = download_video(v, dest_dir)
+        if direct_source(v):
+            log(f"🌐 Downloading {v}")
+            log("   ⚠️  You are responsible for having the right to this content.")
+            path = fetch_direct(v, dest_dir, log=log)
+        else:
+            log(f"🌐 Downloading from {v} via yt-dlp")
+            log("   ⚠️  You are responsible for having the right to this content; downloading "
+                "may breach the source platform's Terms of Service.")
+            path = download_video(v, dest_dir)
         log(f"   ✓ Saved: {path.name}")
         resolved.append(str(path))
     return resolved
@@ -1972,7 +2164,8 @@ def plan_blockers(args) -> List[str]:
         problems.extend(_separation_problems())
     problems.extend(_transcriber_problems(args))
     problems.extend(offline_problems(args))
-    if any(_looks_like_url(v) for v in getattr(args, "videos", [])) and not _ytdlp_available():
+    if any(_looks_like_url(v) and direct_source(v) is None
+           for v in getattr(args, "videos", [])) and not _ytdlp_available():
         problems.append(_YTDLP_HINT)
     for video in getattr(args, "videos", []):
         if not _looks_like_url(video) and Path(video).is_file():
@@ -7571,7 +7764,8 @@ Examples:
                 print()
             if _looks_like_url(video):
                 print(f"input        {video}")
-                print("  ↓ would download with yt-dlp, then run the pipeline on the result")
+                how = "directly" if direct_source(video) else "with yt-dlp"
+                print(f"  ↓ would download {how}, then run the pipeline on the result")
                 print("  (output path, duration and cached-step reuse are known only after "
                       "the download)")
                 continue
@@ -8080,7 +8274,8 @@ def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]
     if _ytdlp_available():
         add("Extras", "URL input", "ok", "yt-dlp installed")
     else:
-        add("Extras", "URL input", "off", "dub straight from a video link", _install_hint("url"))
+        add("Extras", "URL input", "off", "a file's own link (direct, Drive, S3) works; "
+            "links to sites like YouTube need yt-dlp", _install_hint("url"))
     token = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_TOKEN")
     if not _has_module("pyannote"):
         add("Extras", "Diarization", "off", "a voice per speaker (--diarize)",

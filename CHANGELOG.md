@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Uploads in chunks** (audit F-07): the console sends a video as soon as it is chosen, in
+  16 MB chunks, four at a time, each checked by its sha256, and shows how far it is, how fast
+  and how long is left. A dropped connection, a reload or a restart of the server loses
+  nothing: the same file chosen again sends only the chunks the server hasn't got. "Start"
+  waits for an upload still going. One request per chunk also keeps a big video under a
+  proxy's limit on a request. The API: `POST /api/uploads`, `PUT /api/uploads/{id}/{n}`,
+  `GET /api/uploads/{id}`, `POST /api/uploads/{id}/complete`; `/api/upload` stays.
+- **A file's own link without yt-dlp**: a direct link to a video, a Google Drive file shared as
+  "Anyone with the link", `s3://bucket/key` and presigned S3, Google Cloud and Azure links are
+  downloaded by Voxa itself, and a download that stops goes on from where it stopped. A web
+  page in place of the file is an error. yt-dlp is still used for sites like YouTube.
 - **`voxa cloud setup`** (audit F-10): a server ready for the console in one command. One
   folder for everything (`VOXA_HOME`: the console's dubs, `.env` with a fixed access token,
   the engines, the models' caches), and `voxa-serve.sh`, which starts `voxa serve` again
