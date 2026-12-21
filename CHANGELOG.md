@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not, the CPU as before. `voxa doctor` and the engine's card say where it computes and with
   which PyTorch. On an A100, 12 Turkish lines four times each: PyTorch 2.8 spoke as fast as
   2.6 and longer lines were heard as well; very short lines ("Evet.") sometimes ran on with
-  both, longer with 2.8. Not yet tried on a Blackwell card.
+  both, longer with 2.8. On an RTX 5090 the install picked PyTorch 2.8 by itself and
+  Chatterbox spoke the same lines in 0.22 s per second of speech, heard as well as on the A100.
 - **Uploads in chunks** (audit F-07): the console sends a video as soon as it is chosen, in
   16 MB chunks, four at a time, each checked by its sha256, and shows how far it is, how fast
   and how long is left. A dropped connection, a reload or a restart of the server loses
