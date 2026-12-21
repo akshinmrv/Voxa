@@ -116,6 +116,11 @@ Bilməyə dəyər bir neçə şey:
   birinin lisenziyasının nəyə icazə verdiyini göstərir.
 - *Sistem* səhifəsi `voxa doctor`-un yoxlamalarını edir və çatışmayan hər şey üçün onu
   düzəldən əmri göstərir.
+- *Terminlər lüğəti* (Ayarlar → Tərcümə) adları və terminləri istənilən tərcüməçi ilə olduğu
+  kimi saxlayır.
+- Video link də ola bilər: YouTube və digər saytlar yt-dlp ilə, faylın öz linki (Google Drive,
+  S3, `.mp4` ilə bitən link) isə onsuz yüklənir. Seçdiyiniz fayl dərhal hissə-hissə yüklənməyə
+  başlayır, kəsilən yükləmə dayandığı yerdən davam edir.
 
 Pəncərənin arxasında yerli server, `voxa serve` işləyir. O, yalnız 127.0.0.1-də dinləyir və
 özünüzün yazacağınız eyni `voxa` əmrini işə salır.
@@ -133,14 +138,16 @@ voxa talk.mp4 --target_lang ru --preview               # yalnız ilk 20 saniyə
 voxa talk.mp4 --target_lang de --review                # tərcümədən sonra dayan
 voxa talk.mp4 --target_lang es --subtitles-only        # yalnız altyazı, səs yox
 voxa interview.mp4 --target_lang de --diarize          # hər danışana ayrı səs
+voxa talk.mp4 --target_lang tr --glossary terms.txt    # adlar və terminlər olduğu kimi qalır
 voxa doctor                                            # nə işləyir, nə çatışmır
+voxa cloud setup                                       # konsol üçün hazır GPU serveri
 ```
 
 Görüntü olduğu kimi köçürülür, yalnız səs yenidən qurulur. Hər addım `talk_work/` qovluğunda
 saxlanır. Yarımçıq qalan iş dayandığı yerdən davam edir, ikinci dil isə hazır transkripsiyadan
 istifadə edir. Qalanı [USAGE.md](docs/USAGE.md)-dədir (ingiliscə): səs seçmək, öz nitq
 serverinizi qoşmaq, altyazını videoya yazmaq, orijinalın musiqisini saxlamaq, keyfiyyət
-yoxlaması, konfiqurasiya və xərclər.
+yoxlaması, konfiqurasiya, xərclər və konsolu buludda GPU-da işlətmək.
 
 ## Mühərriklər
 
@@ -149,7 +156,7 @@ yoxlaması, konfiqurasiya və xərclər.
 | Transkripsiya | Whisper | faster-whisper, 2-4 dəfə sürətli; GigaAM: 21 dildə, Azərbaycan dilində sözlərin 6,7%-də səhv edir (Whisper large-v3: 21%) |
 | Tərcümə | Google | OpenAI, Anthropic, OpenRouter, Ollama (yerli) |
 | Nitq | Microsoft Edge səsləri | OpenAI, Gemini, Piper (oflayn), OpenAI-nin nitq API-si ilə işləyən istənilən server |
-| Səs klonlama | | Chatterbox, VoxCPM2, XTTS |
+| Səs klonlama | | Chatterbox (RTX 50 kartlarında da), VoxCPM2, XTTS |
 | Əlavələr | | hər danışana ayrı səs (pyannote), orijinalın musiqisi (Demucs), videoda altyazı, hər sətri geri dinləyən keyfiyyət yoxlaması |
 
 Hansı nitq mühərrikinin daha yaxşı səsləndiyi dildən asılıdır, bulud da həmişə qalib gəlmir.

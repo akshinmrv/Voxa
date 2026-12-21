@@ -116,6 +116,11 @@ Bilmeye değer birkaç şey:
   lisansının neye izin verdiğini gösterir.
 - *Sistem* sayfası `voxa doctor`'ın denetimlerini yapar ve eksik olan her şey için onu
   düzelten komutu gösterir.
+- *Terim sözlüğü* (Ayarlar → Çeviri) adları ve terimleri hangi çevirmenle olursa olsun olduğu
+  gibi korur.
+- Video bir bağlantı da olabilir: YouTube ve diğer siteler yt-dlp ile, bir dosyanın kendi
+  bağlantısı (Google Drive, S3, `.mp4` ile biten bir bağlantı) ise onsuz indirilir. Seçtiğiniz
+  dosya hemen parça parça yüklenmeye başlar, kesilen bir yükleme kaldığı yerden devam eder.
 
 Pencerenin arkasında yerel bir sunucu, `voxa serve` çalışır. Yalnızca 127.0.0.1'de dinler ve
 sizin elle yazacağınız `voxa` komutunun aynısını çalıştırır.
@@ -133,14 +138,16 @@ voxa talk.mp4 --target_lang ru --preview               # yalnızca ilk 20 saniye
 voxa talk.mp4 --target_lang de --review                # çeviriden sonra dur
 voxa talk.mp4 --target_lang es --subtitles-only        # yalnızca altyazı, ses yok
 voxa interview.mp4 --target_lang de --diarize          # her konuşana ayrı ses
+voxa talk.mp4 --target_lang tr --glossary terms.txt    # adlar ve terimler olduğu gibi kalır
 voxa doctor                                            # ne çalışıyor, ne eksik
+voxa cloud setup                                       # konsola hazır bir GPU sunucusu
 ```
 
 Görüntü olduğu gibi kopyalanır, yalnızca ses yeniden kurulur. Her adım `talk_work/` klasörüne
 kaydedilir. Yarıda kalan bir iş kaldığı yerden devam eder, ikinci dil de hazır yazıya dökümü
 kullanır. Gerisi [USAGE.md](docs/USAGE.md)'de (İngilizce): ses seçmek, kendi konuşma
 sunucunuzu bağlamak, altyazıyı videoya eklemek, orijinalin müziğini korumak, kalite denetimi,
-yapılandırma ve maliyetler.
+yapılandırma, maliyetler ve konsolu bulutta bir GPU'da çalıştırmak.
 
 ## Motorlar
 
@@ -149,7 +156,7 @@ yapılandırma ve maliyetler.
 | Yazıya dökme | Whisper | faster-whisper, 2-4 kat hızlı; GigaAM: 21 dilde, Azerbaycancada kelimelerin %6,7'sinde yanılıyor (Whisper large-v3: %21) |
 | Çeviri | Google | OpenAI, Anthropic, OpenRouter, Ollama (yerel) |
 | Konuşma | Microsoft Edge sesleri | OpenAI, Gemini, Piper (çevrimdışı), OpenAI'nin konuşma API'sini sunan her sunucu |
-| Ses klonlama | | Chatterbox, VoxCPM2, XTTS |
+| Ses klonlama | | Chatterbox (RTX 50 kartlarında da), VoxCPM2, XTTS |
 | Ekler | | her konuşana ayrı ses (pyannote), orijinalin müziği (Demucs), videoda altyazı, her satırı geri dinleyen kalite denetimi |
 
 Hangi konuşma motorunun daha iyi duyulduğu dile göre değişir ve bulut her zaman kazanmaz.

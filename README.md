@@ -115,6 +115,10 @@ Some things worth knowing about:
   licence allows before you install it.
 - The System page runs the same checks as `voxa doctor` and shows the command that fixes
   anything missing.
+- A *glossary* (Settings → Translation) keeps names and terms as they are, with any translator.
+- A video can also be a link: YouTube and other sites through yt-dlp, or a file's own link
+  (Google Drive, S3, a link that ends in `.mp4`) without it. A file you choose starts uploading
+  at once, in chunks, and an upload that is cut off carries on where it stopped.
 
 Behind the window is a local server, `voxa serve`, which listens on 127.0.0.1 only and runs the
 same `voxa` command you would type yourself.
@@ -132,14 +136,16 @@ voxa talk.mp4 --target_lang ru --preview               # the first 20 seconds
 voxa talk.mp4 --target_lang de --review                # stop after translating
 voxa talk.mp4 --target_lang es --subtitles-only        # subtitles, no voice
 voxa interview.mp4 --target_lang de --diarize          # a voice for each speaker
+voxa talk.mp4 --target_lang tr --glossary terms.txt    # keep names and terms as they are
 voxa doctor                                            # what works and what's missing
+voxa cloud setup                                       # a GPU server, ready for the console
 ```
 
 The video itself is copied as it is; only the sound track is rebuilt. Every step is saved in
 `talk_work/`, so an interrupted run carries on where it stopped and a second language reuses the
 transcription. [USAGE.md](https://github.com/akshinmrv/Voxa/blob/main/docs/USAGE.md) covers the rest: choosing voices, running your own
 speech server, subtitles in the video, keeping the original's music, the quality gate,
-configuration and costs.
+configuration, costs and running the console on a cloud GPU.
 
 ## Engines
 
@@ -148,7 +154,7 @@ configuration and costs.
 | Transcription | Whisper | faster-whisper, 2 to 4 times quicker; GigaAM, which got 6.7% of Azerbaijani words wrong where Whisper large-v3 got 21%, in 21 languages |
 | Translation | Google | OpenAI, Anthropic, OpenRouter, Ollama (local) |
 | Speech | Microsoft Edge voices | OpenAI, Gemini, Piper (offline), any server with OpenAI's speech API |
-| Voice cloning | | Chatterbox, VoxCPM2, XTTS |
+| Voice cloning | | Chatterbox (on RTX 50 cards too), VoxCPM2, XTTS |
 | Extras | | a voice per speaker (pyannote), the original's music kept (Demucs), subtitles in the video, a quality gate that listens back to every line |
 
 Which speech engine sounds best depends on the language, and the cloud doesn't always win. In

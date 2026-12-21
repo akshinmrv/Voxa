@@ -13,16 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for them, so it ran on the CPU. Now the install tries a newer PyTorch (2.7 or 2.8) in its
   place there, and keeps it only if Chatterbox loads on the GPU and says a test sentence; if
   not, the CPU as before. `voxa doctor` and the engine's card say where it computes and with
-  which PyTorch. On an A100, 12 Turkish lines four times each: PyTorch 2.8 spoke as fast as
-  2.6 and longer lines were heard as well; very short lines ("Evet.") sometimes ran on with
-  both, longer with 2.8. On an RTX 5090 the install picked PyTorch 2.8 by itself and
-  Chatterbox spoke the same lines in 0.22 s per second of speech, heard as well as on the A100.
+  which PyTorch. On an RTX 5090 the install picked PyTorch 2.8 by itself, and Chatterbox
+  spoke 12 Turkish lines in 0.22 s per second of speech, heard by Whisper as well as on an
+  A100. A one-word line ("Evet.") sometimes runs on, with 2.6 and 2.8 alike.
 - **Uploads in chunks** (audit F-07): the console sends a video as soon as it is chosen, in
   16 MB chunks, four at a time, each checked by its sha256, and shows how far it is, how fast
   and how long is left. A dropped connection, a reload or a restart of the server loses
   nothing: the same file chosen again sends only the chunks the server hasn't got. "Start"
   waits for an upload still going. One request per chunk also keeps a big video under a
-  proxy's limit on a request. The API: `POST /api/uploads`, `PUT /api/uploads/{id}/{n}`,
+  proxy's limit on a request: RunPod's proxy cuts a request bigger than 500 MiB, so a longer
+  video could not be uploaded there before, and a 1.5 GB one now is. The API: `POST /api/uploads`, `PUT /api/uploads/{id}/{n}`,
   `GET /api/uploads/{id}`, `POST /api/uploads/{id}/complete`; `/api/upload` stays.
 - **A file's own link without yt-dlp**: a direct link to a video, a Google Drive file shared as
   "Anyone with the link", `s3://bucket/key` and presigned S3, Google Cloud and Azure links are
@@ -67,8 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The console runs as many dubs at once as the machine can take** (audit F-08): one per 8
   CPUs and 6 GB of GPU memory, up to 4, and one without an NVIDIA GPU, unless Settings say
-  otherwise. On the A100 pod that is 3, and three 10-minute dubs at once took 621 s there,
-  against 273 s for one alone (819 s for three, one after another). `VOXA_MAX_CONCURRENT_JOBS` raises the ceiling, up to 16.
+  otherwise. On an A100 server with a 31-CPU quota that is 3, and three 10-minute dubs at
+  once took 621 s there, against 273 s for one alone (819 s for three, one after another).
+  `VOXA_MAX_CONCURRENT_JOBS` raises the ceiling, up to 16.
 - **Line budgets follow how fast the voice really speaks** (audit F-06). Each dub records how
   many characters a second its engine spoke the language (`~/.voxa/speech_rates.json`), and
   later dubs budget their lines by the median of the last ten, not 15 for every voice;
