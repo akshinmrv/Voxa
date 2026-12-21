@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-21
+
 ### Fixed
 
 - A broken or missing edge-tts no longer stops a dub that doesn't use Edge. Voxa counted it
@@ -1462,7 +1464,8 @@ version number restarts at 1.0.0 rather than continuing a history nobody can see
 - Synthesis requests are issued sequentially. For network-bound engines this is the main
   remaining performance headroom.
 
-[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.5.1...HEAD
+[2.5.1]: https://github.com/akshinmrv/Voxa/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/akshinmrv/Voxa/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/akshinmrv/Voxa/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/akshinmrv/Voxa/compare/v2.2.0...v2.3.0
