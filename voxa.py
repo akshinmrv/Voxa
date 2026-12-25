@@ -4983,6 +4983,19 @@ def _with_text(sub, text: str):
     return SimpleNamespace(**{**vars(sub), "text": text})
 
 
+def write_concat_list(path, entries: Sequence[str]) -> None:
+    """Write the list ffmpeg's concat demuxer joins the clips from. An entry is
+    "file '<path>'"; inside the quotes ffmpeg reads a ' as the end of the path, so one in the
+    path (a video called "They're …") is written as '\\'' and the path stays whole. UTF-8,
+    which ffmpeg reads, whatever the locale."""
+    lines = []
+    for entry in entries:
+        if entry.startswith("file '") and entry.endswith("'"):
+            entry = "file '" + entry[6:-1].replace("'", "'\\''") + "'"
+        lines.append(entry)
+    Path(path).write_text("\n".join(lines), encoding="utf-8")
+
+
 async def synthesize_timeline(subs, *, engine: str, prefix: str, sample_rate: int,
                               work_dir: Path, concat_list: list, temp_files: list,
                               render, text_of, desc: str, unit: str = "segment",
@@ -7209,20 +7222,17 @@ async def _process_video(video_path: str, args, logger: Logger, metrics: "RunMet
             logger.info(f"🗣️  {args.tts} spoke {args.target_lang} at {rate:.1f} characters a "
                         f"second; later dubs budget their lines by how fast it speaks")
 
-        with open(concat_list_file, 'w') as f:
-            f.write('\n'.join(concat_list))
-
         # Verify files
         missing_files = [
             line[6:-1] for line in concat_list
             if line.startswith("file '") and not Path(line[6:-1]).exists()
         ]
+        valid_list = concat_list
         if missing_files:
             logger.warning(f"⚠️  {len(missing_files)} audio files missing, removing from list")
             valid_list = [line for line in concat_list
                          if not any(m in line for m in missing_files)]
-            with open(concat_list_file, 'w') as f:
-                f.write('\n'.join(valid_list))
+        write_concat_list(concat_list_file, valid_list)
 
         logger.info("🔗 Concatenating audio segments...")
         subprocess.run([

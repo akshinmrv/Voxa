@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A video with an apostrophe in its name ("… Like They're Fixed Levels") no longer fails every
+  dub at "Concatenating audio segments". The list ffmpeg joins the voiced lines from put each
+  path in single quotes, and the apostrophe ended the path early, so ffmpeg looked for a file
+  that wasn't there and starting the dub again failed the same way. The path is now escaped the
+  way ffmpeg reads it, and the list is written in UTF-8 whatever the system's locale.
+
 ## [2.5.1] - 2026-12-21
 
 ### Fixed
