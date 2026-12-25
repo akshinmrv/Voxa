@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-26
+
 ### Fixed
 
 - A video with an apostrophe in its name ("… Like They're Fixed Levels") no longer fails every
@@ -1472,7 +1474,8 @@ version number restarts at 1.0.0 rather than continuing a history nobody can see
 - Synthesis requests are issued sequentially. For network-bound engines this is the main
   remaining performance headroom.
 
-[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.5.1...HEAD
+[Unreleased]: https://github.com/akshinmrv/Voxa/compare/v2.5.2...HEAD
+[2.5.2]: https://github.com/akshinmrv/Voxa/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/akshinmrv/Voxa/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/akshinmrv/Voxa/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/akshinmrv/Voxa/compare/v2.3.0...v2.4.0
