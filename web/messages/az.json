@@ -138,7 +138,7 @@
         {
           "stage": "Tərcümə",
           "default": "Google",
-          "options": "OpenAI, Anthropic, OpenRouter, Ollama (lokal)"
+          "options": "OpenAI, Anthropic, OpenRouter, Deftrouter, Ollama (lokal)"
         },
         {
           "stage": "Səs",
@@ -408,7 +408,8 @@
         "ollama": "Bu kompüterdəki model, tam oflayn",
         "openai": "Konteksti oxuyur; API açarı lazımdır",
         "anthropic": "Konteksti oxuyur; API açarı lazımdır",
-        "openrouter": "Bir açarla çox model"
+        "openrouter": "Bir açarla çox model",
+        "deftrouter": "Subtitrləri Deftrouter açarınızla tərcümə edir"
       },
       "engines": {
         "edge": "Microsoft-un təbii səsləri, onlayn və pulsuz",
@@ -688,7 +689,7 @@
       },
       "keys": {
         "title": "API provayderləri",
-        "desc": "OpenAI, Anthropic və ya OpenRouter ilə tərcümə etmək üçün açar əlavə edin. Açarlar yerli .env faylında saxlanır və bu kompüterdən çıxmır.",
+        "desc": "Seçdiyiniz tərcümə xidməti üçün açar əlavə edin. Açarlar yerli .env faylında saxlanılır və müvafiq provayderə göndərilir.",
         "notSet": "Təyin edilməyib",
         "keyLabel": "API açarı",
         "keyPlaceholderSet": "Saxlanılıb — dəyişmək üçün yeni açar daxil et",
@@ -720,7 +721,7 @@
       },
       "translation": {
         "title": "Tərcümə üslubu",
-        "desc": "LLM tərcüməçiləri (OpenAI, Anthropic, OpenRouter) üçün Voxa-nın öz təlimatının üstünə əlavə olunan göstəriş. Çıxışın forması, sətir sayı və vaxt qaydaları həmişə qorunur.",
+        "desc": "LLM tərcüməçiləri (OpenAI, Anthropic, OpenRouter, Deftrouter) üçün Voxa-nın öz təlimatının üstünə əlavə olunan göstəriş. Çıxışın forması, sətir sayı və vaxt qaydaları həmişə qorunur.",
         "placeholder": "məs. Tibbi auditoriya üçün rəsmi üslub. Terminologiyanı dəqiq saxla. Brend səsi: isti və yığcam.",
         "hint": "Yalnız OpenAI/Anthropic tərcüməsinə tətbiq olunur. Defolt davranış üçün boş burax."
       },

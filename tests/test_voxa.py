@@ -2693,3 +2693,62 @@ def test_cut_trailing_speech_shortens_the_clip(tmp_path):
     data, sr = sf.read(str(clip))
     assert abs(len(data) / sr - 1.62) < 0.01          # the last word's end plus a short pad
     assert abs(data[-1]) < 0.02                        # faded out, not clipped off
+
+
+def test_deftrouter_never_borrows_another_providers_key(monkeypatch):
+    monkeypatch.delenv("DEFTROUTER_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "other")
+    monkeypatch.setattr(voxa, "get_openai_client", lambda *a, **kw: pytest.fail("no client"))
+    with pytest.raises(RuntimeError, match="DEFTROUTER_API_KEY"):
+        voxa.LLM_PROVIDERS["deftrouter"]["chat"]("sys", "user", "model", False, None)
+
+
+def test_deftrouter_uses_its_own_model_key_and_usage(monkeypatch):
+    calls = []
+
+    def client(api_key, base_url):
+        def create(**kwargs):
+            calls.append((api_key, base_url, kwargs))
+            reply = '{"translations":["Bir","İki"]}' if "response_format" in kwargs else "Üç"
+            return _fake_openai_client(reply).chat.completions.create()
+        return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+    monkeypatch.setenv("DEFTROUTER_API_KEY", "first")
+    monkeypatch.setattr(voxa, "get_openai_client", client)
+    monkeypatch.setattr(voxa, "_llm_usage", {})
+    assert voxa.translate_llm_batch(["One", "Two"], "tr", "deftrouter") == ["Bir", "İki"]
+    assert voxa.translate_llm("Three", "tr", "deftrouter", "custom", "second") == "Üç"
+    assert [(key, url, body["model"]) for key, url, body in calls] == [
+        ("first", "https://api.deftrouter.com/v1", "openai-gpt-5-4-mini"),
+        ("second", "https://api.deftrouter.com/v1", "custom"),
+    ]
+    assert voxa._llm_usage == {"deftrouter": {"calls": 2, "input_tokens": 14, "output_tokens": 6}}
+
+
+def test_deftrouter_timeout_does_not_resubmit_each_line(monkeypatch, caplog):
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+        raise TimeoutError("private response including temperature")
+
+    client = _fake_openai_client("")
+    client.chat.completions.create = create
+    monkeypatch.setattr(voxa, "get_openai_client", lambda *a, **kw: client)
+    lines = ["One", "Two"]
+    assert voxa.translate_llm_batch(lines, "tr", "deftrouter", api_key="test") == lines
+    assert len(calls) == 1
+    assert "private response" not in caplog.text
+
+
+def test_deftrouter_client_disables_sdk_retries_and_redirects(monkeypatch):
+    sdk = pytest.importorskip("openai")
+    monkeypatch.setattr(voxa, "_openai_clients", {})
+    monkeypatch.setattr(sdk, "DefaultHttpxClient", lambda **kwargs: kwargs)
+    monkeypatch.setattr(sdk, "OpenAI", lambda **kwargs: kwargs)
+    client = voxa.get_openai_client("first", voxa.DEFTROUTER_BASE_URL)
+    assert client["max_retries"] == 0
+    assert client["http_client"]["follow_redirects"] is False
+    other = voxa.get_openai_client("second", voxa.DEFTROUTER_BASE_URL)
+    assert other["api_key"] == "second"
+    assert "max_retries" not in voxa.get_openai_client("first", voxa.OPENROUTER_BASE_URL)

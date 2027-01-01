@@ -12,7 +12,7 @@ export type ConfigChoice = Partial<JobConfig> & {
 export const NETWORK_TTS = new Set(["edge", "openai", "gemini"]);
 
 /** The translators that need a key of their own (an LLM provider's). */
-export const KEYED_TRANSLATORS = new Set(["openai", "anthropic", "openrouter"]);
+export const KEYED_TRANSLATORS = new Set(["openai", "anthropic", "openrouter", "deftrouter"]);
 
 /**
  * The job a choice amounts to: the user's choice, else the saved default, else the first

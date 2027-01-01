@@ -152,7 +152,7 @@ configuration, costs and running the console on a cloud GPU.
 | Stage | Default | Other options |
 |---|---|---|
 | Transcription | Whisper | faster-whisper, 2 to 4 times quicker; GigaAM, which got 6.7% of Azerbaijani words wrong where Whisper large-v3 got 21%, in 21 languages |
-| Translation | Google | OpenAI, Anthropic, OpenRouter, Ollama (local) |
+| Translation | Google | OpenAI, Anthropic, OpenRouter, Deftrouter, Ollama (local) |
 | Speech | Microsoft Edge voices | OpenAI, Gemini, Piper (offline), any server with OpenAI's speech API |
 | Voice cloning | | Chatterbox (on RTX 50 cards too), VoxCPM2, XTTS |
 | Extras | | a voice per speaker (pyannote), the original's music kept (Demucs), subtitles in the video, a quality gate that listens back to every line |
@@ -168,7 +168,7 @@ Voxa has no account and no telemetry, and it never sends anything to us. What do
 depends on the engines you choose:
 
 - Transcription runs on your machine.
-- The text of each line goes to your translator: Google, OpenAI, Anthropic or OpenRouter.
+- The text of each line goes to your translator: Google, OpenAI, Anthropic, Deftrouter or OpenRouter.
   Ollama runs locally.
 - Edge, OpenAI and Gemini receive the translated text to speak it. Piper, XTTS, Chatterbox and VoxCPM2
   run locally.

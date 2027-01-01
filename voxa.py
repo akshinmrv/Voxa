@@ -157,6 +157,8 @@ DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-8"
 # (e.g. "openai/gpt-4o-mini", "deepseek/deepseek-chat", "google/gemini-2.0-flash-001").
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_OPENROUTER_MODEL = "openai/gpt-4o-mini"
+DEFTROUTER_BASE_URL = "https://api.deftrouter.com/v1"
+DEFAULT_DEFTROUTER_MODEL = "openai-gpt-5-4-mini"
 
 # Language map for Ollama
 LANG_MAP = {
@@ -3398,7 +3400,15 @@ def get_openai_client(api_key: Optional[str] = None, base_url: Optional[str] = N
 
     try:
         # A self-hosted endpoint still needs a non-empty key to satisfy the SDK.
-        client = OpenAI(api_key=key or "not-needed", base_url=url) if url else OpenAI(api_key=key)
+        if url == DEFTROUTER_BASE_URL:
+            # Don't replay paid requests on timeouts or follow redirects with subtitle data.
+            from openai import DefaultHttpxClient
+            client = OpenAI(api_key=key or "not-needed", base_url=url, max_retries=0,
+                            http_client=DefaultHttpxClient(follow_redirects=False))
+        elif url:
+            client = OpenAI(api_key=key or "not-needed", base_url=url)
+        else:
+            client = OpenAI(api_key=key)
     except Exception as e:
         _LOG.error(f"❌ Failed to initialize OpenAI client: {e}")
         return None
@@ -3577,6 +3587,11 @@ def _openai_chat(client, messages, model: str, want_json: bool = False,
         # Only a rejected *parameter* is worth retrying with a reduced request. An auth
         # failure or an unknown model fails identically for every combination, so stop
         # rather than burn three more calls proving it.
+        # A timeout may quote a parameter name. Require an explicit rejection before
+        # sending the same subtitles to Deftrouter again.
+        if (usage_provider == "deftrouter"
+                and getattr(last_err, "status_code", None) not in (400, 422)):
+            break
         if not _is_param_error(last_err):
             break
     raise last_err if last_err else RuntimeError("OpenAI request failed")
@@ -3633,6 +3648,29 @@ def _openrouter_chat_text(system: str, user: str, model: str, want_json: bool,
                         usage_provider="openrouter")
 
 
+class _NoLineRetry(RuntimeError):
+    """Replaying this batch line by line could charge for the same text twice."""
+
+
+def _deftrouter_chat_text(system: str, user: str, model: str, want_json: bool,
+                          api_key: Optional[str]) -> str:
+    key = api_key or os.environ.get("DEFTROUTER_API_KEY")
+    if not key:
+        raise _NoLineRetry("Deftrouter API key not found. Set DEFTROUTER_API_KEY.")
+    client = get_openai_client(key, base_url=DEFTROUTER_BASE_URL)
+    if client is None:
+        raise _NoLineRetry("Deftrouter client unavailable. Check the 'openai' package.")
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+    try:
+        return _openai_chat(client, messages, model, want_json=want_json,
+                            max_backoff_retries=1, usage_provider="deftrouter")
+    except Exception as exc:
+        # The SDK error may include the response body. Keep it out of the job log.
+        status = getattr(exc, "status_code", None)
+        detail = f" (HTTP {status})" if isinstance(status, int) else ""
+        raise _NoLineRetry(f"Deftrouter translation failed{detail}") from None
+
+
 # Provider registry — register a new LLM by adding its chat adapter here.
 LLM_PROVIDERS: Dict[str, Dict] = {
     "openai": {"chat": _openai_chat_text, "default_model": DEFAULT_OPENAI_MODEL,
@@ -3641,6 +3679,8 @@ LLM_PROVIDERS: Dict[str, Dict] = {
                   "env_key": "ANTHROPIC_API_KEY"},
     "openrouter": {"chat": _openrouter_chat_text, "default_model": DEFAULT_OPENROUTER_MODEL,
                    "env_key": "OPENROUTER_API_KEY", "base_url": OPENROUTER_BASE_URL},
+    "deftrouter": {"chat": _deftrouter_chat_text, "default_model": DEFAULT_DEFTROUTER_MODEL,
+                   "env_key": "DEFTROUTER_API_KEY", "base_url": DEFTROUTER_BASE_URL},
 }
 
 
@@ -3928,6 +3968,9 @@ def _llm_translate_chunk(chunk: List[str], full_lang: str, target_lang: str, mod
 
     try:
         raw = chat_fn(system_prompt, user, model, True, api_key)
+    except _NoLineRetry as e:
+        _LOG.warning(f"LLM batch error: {e} — keeping the source lines")
+        return list(chunk)
     except Exception as e:
         _LOG.warning(f"LLM batch error: {e} — falling back to per-line for this chunk")
         return [_llm_translate_single(t, target_lang, model, chat_fn, api_key, style)
@@ -8204,7 +8247,8 @@ def _imports_cleanly(module: str) -> Optional[str]:
         return type(e).__name__
 
 
-_PROVIDER_NAMES = {"openai": "OpenAI", "anthropic": "Anthropic", "openrouter": "OpenRouter"}
+_PROVIDER_NAMES = {"openai": "OpenAI", "anthropic": "Anthropic", "openrouter": "OpenRouter",
+                   "deftrouter": "Deftrouter"}
 
 
 def doctor_checks(online: bool = False, deep: bool = False) -> List[DoctorCheck]:

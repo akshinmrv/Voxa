@@ -68,7 +68,8 @@ def server(tmp_path_factory):
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     env = {k: v for k, v in os.environ.items() if k not in (
-        "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "HF_TOKEN", "VOXA_TOKEN")}
+        "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY",
+        "DEFTROUTER_API_KEY", "HF_TOKEN", "VOXA_TOKEN")}
     env.update(VOXA_NO_UPDATE_CHECK="1", VOXA_ENGINES_DIR=str(work / "engines"),
                PYTHONUTF8="1")
     log = (work / "server.log").open("w", encoding="utf-8")

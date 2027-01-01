@@ -74,7 +74,7 @@ def lean_voxa(monkeypatch):
     torch, the translators, Edge), as CI's test jobs don't install them; no API keys."""
     import voxa
     for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "GEMINI_API_KEY",
-                "GOOGLE_API_KEY"):
+                "GOOGLE_API_KEY", "DEFTROUTER_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(voxa, "_MISSING_DEPS", [])
     for module in ("whisper", "torch", "edge_tts", "GoogleTranslator", "requests", "nr"):

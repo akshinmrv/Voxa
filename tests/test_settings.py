@@ -23,6 +23,7 @@ def store(tmp_path, monkeypatch):
     # Keep the process environment clean of the keys we touch.
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("DEFTROUTER_API_KEY", raising=False)
     return tmp_path
 
 
@@ -682,3 +683,28 @@ def test_options_find_the_extras_without_importing_them(monkeypatch):
     options = srv.build_options()
     assert options["diarizeAvailable"] is False and options["ytdlpAvailable"] is True
     assert {"pyannote.audio", "yt_dlp"} <= set(looked)
+
+
+def test_deftrouter_is_optional_and_has_an_independent_model(store):
+    settings = {"providers": {"deftrouter": {"model": "alternate"}}}
+    entry = next(t for t in srv.build_options()["translators"] if t["id"] == "deftrouter")
+    assert entry["label"] == "Deftrouter"
+    assert entry["defaultModel"] == "openai-gpt-5-4-mini"
+    assert srv.provider_model_args("deftrouter", settings) == ["--deftrouter_model", "alternate"]
+    assert srv.provider_model_args("openai", settings) == []
+
+
+def test_deftrouter_key_check_does_not_echo_the_error_body(store, monkeypatch):
+    from types import SimpleNamespace
+
+    def fail():
+        raise RuntimeError("private response")
+
+    def factory(key, url):
+        assert (key, url) == ("example", "https://api.deftrouter.com/v1")
+        return SimpleNamespace(models=SimpleNamespace(list=fail))
+
+    monkeypatch.setenv("DEFTROUTER_API_KEY", "example")
+    monkeypatch.setattr(srv.voxa, "get_openai_client", factory)
+    result = srv.test_provider("deftrouter")
+    assert result == {"ok": False, "error": "Could not verify the Deftrouter key or connection."}
