@@ -54,6 +54,7 @@ voxa talk.mp4 --target_lang de --translation lines.de.srt
 | `openai` | `OPENAI_API_KEY` | `gpt-5.5` by default, `--openai_model` for another |
 | `anthropic` | `ANTHROPIC_API_KEY` | `claude-opus-4-8` by default; needs `voxa-dub[anthropic]` |
 | `openrouter` | `OPENROUTER_API_KEY` | Hundreds of models behind one key, e.g. `--openrouter_model deepseek/deepseek-chat` |
+| `deftrouter` | `DEFTROUTER_API_KEY` | `openai-gpt-5-4-mini` by default. Use `--deftrouter_model` with a Deftrouter model ID, not an OpenRouter slug. |
 | `ollama` | none | Runs on your machine. `llama3` by default, `--ollama_model` for another |
 
 The LLM translators get lines in blocks, so names, pronouns and tone stay consistent across a

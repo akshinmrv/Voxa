@@ -138,7 +138,7 @@
         {
           "stage": "Çeviri",
           "default": "Google",
-          "options": "OpenAI, Anthropic, OpenRouter, Ollama (yerel)"
+          "options": "OpenAI, Anthropic, OpenRouter, Deftrouter, Ollama (yerel)"
         },
         {
           "stage": "Ses",
@@ -408,7 +408,8 @@
         "ollama": "Bu bilgisayardaki model, tamamen çevrimdışı",
         "openai": "Bağlamı okur; API anahtarı gerekir",
         "anthropic": "Bağlamı okur; API anahtarı gerekir",
-        "openrouter": "Tek anahtarla birçok model"
+        "openrouter": "Tek anahtarla birçok model",
+        "deftrouter": "Altyazıları Deftrouter anahtarınızla çevirir"
       },
       "engines": {
         "edge": "Microsoft'un doğal sesleri, çevrimiçi ve ücretsiz",
@@ -688,7 +689,7 @@
       },
       "keys": {
         "title": "API sağlayıcıları",
-        "desc": "OpenAI, Anthropic veya OpenRouter ile çevirmek için bir anahtar ekleyin. Anahtarlar yerel .env dosyanızda tutulur ve bu bilgisayardan çıkmaz.",
+        "desc": "Seçtiğiniz çeviri hizmeti için anahtar ekleyin. Anahtarlar yerel .env dosyanızda saklanır ve ilgili sağlayıcıya gönderilir.",
         "notSet": "Ayarlanmadı",
         "keyLabel": "API anahtarı",
         "keyPlaceholderSet": "Kaydedildi — değiştirmek için yeni anahtar gir",

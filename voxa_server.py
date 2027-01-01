@@ -100,6 +100,7 @@ _TRANSLATOR_META = {
     "openai": {"label": "OpenAI", "description": "Context-aware, needs API key"},
     "anthropic": {"label": "Anthropic", "description": "Context-aware, needs API key"},
     "openrouter": {"label": "OpenRouter", "description": "Many vendors via one key"},
+    "deftrouter": {"label": "Deftrouter", "description": "Requires a Deftrouter key"},
 }
 
 # Composable speech-style presets for OpenAI TTS (P3). Each compiles to a short phrase;
@@ -1536,6 +1537,8 @@ def test_provider(pid: str) -> dict:
             client.models.list()
         return {"ok": True, "latencyMs": int((time.perf_counter() - started) * 1000)}
     except Exception as exc:  # noqa: BLE001 — surface any auth/network error to the UI
+        if pid == "deftrouter":
+            return {"ok": False, "error": "Could not verify the Deftrouter key or connection."}
         return {"ok": False, "error": str(exc)[:300]}
 
 

@@ -154,7 +154,7 @@ yapılandırma, maliyetler ve konsolu bulutta bir GPU'da çalıştırmak.
 | Aşama | Varsayılan | Diğer seçenekler |
 |---|---|---|
 | Yazıya dökme | Whisper | faster-whisper, 2-4 kat hızlı; GigaAM: 21 dilde, Azerbaycancada kelimelerin %6,7'sinde yanılıyor (Whisper large-v3: %21) |
-| Çeviri | Google | OpenAI, Anthropic, OpenRouter, Ollama (yerel) |
+| Çeviri | Google | OpenAI, Anthropic, OpenRouter, Deftrouter, Ollama (yerel) |
 | Konuşma | Microsoft Edge sesleri | OpenAI, Gemini, Piper (çevrimdışı), OpenAI'nin konuşma API'sini sunan her sunucu |
 | Ses klonlama | | Chatterbox (RTX 50 kartlarında da), VoxCPM2, XTTS |
 | Ekler | | her konuşana ayrı ses (pyannote), orijinalin müziği (Demucs), videoda altyazı, her satırı geri dinleyen kalite denetimi |
@@ -170,7 +170,7 @@ Voxa'da hesap ve telemetri yok, bize hiçbir şey gönderilmez. Dışarı neyin 
 motorlara bağlıdır:
 
 - Yazıya dökme kendi bilgisayarınızda yapılır.
-- Her satırın metni seçtiğiniz çevirmene gider: Google, OpenAI, Anthropic ya da OpenRouter.
+- Her satırın metni seçtiğiniz çevirmene gider: Google, OpenAI, Anthropic, Deftrouter ya da OpenRouter.
   Ollama yerelde çalışır.
 - Edge, OpenAI ve Gemini, seslendirmek için çevrilmiş metni alır. Piper, XTTS, Chatterbox ve VoxCPM2
   yerelde çalışır.

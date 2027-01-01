@@ -138,7 +138,7 @@
         {
           "stage": "Translation",
           "default": "Google",
-          "options": "OpenAI, Anthropic, OpenRouter, Ollama (local)"
+          "options": "OpenAI, Anthropic, OpenRouter, Deftrouter, Ollama (local)"
         },
         {
           "stage": "Speech",
@@ -408,7 +408,8 @@
         "ollama": "A model on this computer, fully offline",
         "openai": "Reads the context; needs an API key",
         "anthropic": "Reads the context; needs an API key",
-        "openrouter": "Many models with one key"
+        "openrouter": "Many models with one key",
+        "deftrouter": "Translates subtitles with your Deftrouter key"
       },
       "engines": {
         "edge": "Microsoft's natural voices, online and free",
@@ -688,7 +689,7 @@
       },
       "keys": {
         "title": "API providers",
-        "desc": "Add a key to translate with OpenAI, Anthropic or OpenRouter. Keys are kept in your local .env and never leave this machine.",
+        "desc": "Add a key for your chosen translator. Keys are stored in your local .env and sent to the corresponding provider.",
         "notSet": "Not set",
         "keyLabel": "API key",
         "keyPlaceholderSet": "Saved — enter a new key to replace",

@@ -60,6 +60,7 @@ const DOCTOR_NAME: Record<string, Record<string, string>> = {
     openai: "OpenAI",
     anthropic: "Anthropic",
     openrouter: "OpenRouter",
+    deftrouter: "Deftrouter",
   },
   Speech: { edge: "Edge", piper: "Piper", openai: "OpenAI", xtts: "XTTS" },
 };
